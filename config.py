@@ -1,0 +1,7 @@
+"""Configuration settings for BusBoard WhatsApp bot."""
+
+# WhatsApp API credentials
+ACCESS_TOKEN = "EAAOQebSat24BRpMk3CieMYbKYbIIdMpsFkUytjPAKzJSZCwNOb9uLN2TCctcqBxDyZBtN3Jn6qmiVIb5ctoDMeXFPwrj9AL9AbwxON1LXGpYr7ZBkzRcacxmMl8Ghht2ZAQB3kcZCttmmAvi21Msz2ZBv7qNG0E9bRUoZB1nAi1Sx996S6IyebNULJLrLD6345FjO4yIn2jl5zacP0H6AFjidKG5A5oP8b1bBnogetLDOSge6lNf8prujKohiZAsiL63v02wqNFqwP0eILtoudjNp2fEMqkigyRxR2awXunA"  # noqa: E501
+PHONE_NUMBER_ID = "1160009320527557"
+VERIFY_TOKEN = "busboard_verify_token"
+ORS_API_KEY = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6Ijg1NDZjOTA2YzI2MjRmOTM4ZTQ2MjIwZTUzMDFiZDk1IiwiaCI6Im11cm11cjY0In0="

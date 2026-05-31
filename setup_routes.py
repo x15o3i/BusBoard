@@ -1,0 +1,90 @@
+"""Fetch real travel times between stops using OpenRouteService."""
+
+import requests
+import sqlite3
+import config
+
+ROUTES = {
+    "IKORODU": [
+        ("Ikeja",           3.3360, 6.5956),
+        ("Ketu",            3.3900, 6.5700),
+        ("Ojota",           3.3800, 6.5600),
+        ("Mile 12",         3.3900, 6.6000),
+        ("Ikorodu",         3.5200, 6.6100),
+    ],
+    "CMS": [
+        ("Ikeja",           3.3360, 6.5956),
+        ("Oshodi",          3.3300, 6.5550),
+        ("Mushin",          3.3500, 6.5300),
+        ("Yaba",            3.3700, 6.5050),
+        ("Ojuelegba",       3.3583, 6.5022),
+        ("National Theatre",3.3750, 6.4969),
+        ("CMS",             3.3903, 6.4541),
+    ],
+    "AYOBO": [
+        ("Ikeja",           3.3360, 6.5956),
+        ("Agege",           3.3100, 6.6200),
+        ("Ayobo",           3.2700, 6.6400),
+    ],
+    "ABULE EGBA": [
+        ("Ikeja",           3.3360, 6.5956),
+        ("Agege",           3.3100, 6.6200),
+        ("Abule Egba",      3.2700, 6.6300),
+    ],
+}
+
+
+def get_travel_time(from_coords, to_coords):
+    url = "https://api.openrouteservice.org/v2/directions/driving-car"
+    headers = {
+        "Authorization": config.ORS_API_KEY,
+        "Content-Type": "application/json"
+    }
+    payload = {
+        "coordinates": [
+            [from_coords[0], from_coords[1]],
+            [to_coords[0], to_coords[1]]
+        ]
+    }
+    try:
+        response = requests.post(url, headers=headers, json=payload)
+        data = response.json()
+        seconds = data["routes"][0]["summary"]["duration"]
+        return round(seconds / 60)
+    except Exception:
+        print(f"  Error: {data.get('error', {}).get('message', 'unknown')}")
+        return None
+
+
+def update_routes():
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+
+    for route_name, stops in ROUTES.items():
+        print(f"\nProcessing route: {route_name}")
+        cursor.execute("DELETE FROM routes WHERE route = ?", (route_name,))
+
+        origin_coords = (stops[0][1], stops[0][2])
+
+        for index, (stop_name, lon, lat) in enumerate(stops):
+            if index == 0:
+                minutes = 0
+            else:
+                minutes = get_travel_time(origin_coords, (lon, lat))
+                if minutes is None:
+                    print(f"  Skipping {stop_name}")
+                    continue
+
+            cursor.execute(
+                "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
+                (stop_name, route_name, index, minutes)
+            )
+            print(f"  {stop_name}: {minutes} mins from {stops[0][0]}")
+
+    conn.commit()
+    conn.close()
+    print("\nAll routes updated.")
+
+
+if __name__ == "__main__":
+    update_routes()
