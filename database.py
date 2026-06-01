@@ -186,3 +186,49 @@ def get_recent_user_report(sender):
     result = cursor.fetchone()
     conn.close()
     return result
+
+def get_next_stop(stop_name, route):
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT order_index FROM routes WHERE stop_name = ? AND route = ?",
+        (stop_name, route)
+    )
+    result = cursor.fetchone()
+
+    if not result:
+        conn.close()
+        return None, None
+
+    current_order = result[0]
+
+    cursor.execute(
+        "SELECT stop_name, minutes_from_start FROM routes WHERE route = ? AND order_index = ?",
+        (route, current_order + 1)
+    )
+    next_result = cursor.fetchone()
+
+    if not next_result:
+        conn.close()
+        return None, None
+
+    next_stop_name = next_result[0]
+    next_mins = next_result[1]
+
+    cursor.execute(
+        "SELECT minutes_from_start FROM routes WHERE stop_name = ? AND route = ?",
+        (stop_name, route)
+    )
+    current_mins = cursor.fetchone()[0]
+
+    conn.close()
+    return next_stop_name, next_mins - current_mins
+
+def get_all_stop_names():
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT stop_name FROM routes")
+    results = [row[0] for row in cursor.fetchall()]
+    conn.close()
+    return results

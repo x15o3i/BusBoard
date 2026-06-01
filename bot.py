@@ -1,8 +1,9 @@
 """Bot functionality for sending and parsing WhatsApp messages."""
 
 import requests
+import sqlite3
 import config
-from database import log_report, get_recent_reports, get_stop_minutes, get_stop_order
+from database import log_report, get_recent_reports, get_stop_minutes, get_stop_order, get_next_stop
 from datetime import datetime
 
 STOP_COORDINATES = {
@@ -50,7 +51,6 @@ def parse_message(data):
 
 
 def get_realtime_travel(from_stop, to_stop):
-    """Call ORS to get real driving time in minutes between two stops."""
     from_coords = STOP_COORDINATES.get(from_stop)
     to_coords = STOP_COORDINATES.get(to_stop)
 
@@ -78,73 +78,112 @@ def get_realtime_travel(from_stop, to_stop):
         return None
 
 
+def resolve_route(from_stop, to_stop):
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT route FROM routes")
+    all_routes = [r[0] for r in cursor.fetchall()]
+    conn.close()
+
+    for route in all_routes:
+        f_mins = get_stop_minutes(from_stop, route)
+        t_mins = get_stop_minutes(to_stop, route)
+        if f_mins is not None and t_mins is not None and f_mins < t_mins:
+            return route
+
+    return None
+
+
+def suggest_stop(input_stop):
+    from database import get_all_stop_names
+    stops = get_all_stop_names()
+    input_lower = input_stop.lower().strip()
+
+    scored = []
+    for stop in stops:
+        stop_lower = stop.lower()
+
+        if input_lower in stop_lower or stop_lower in input_lower:
+            scored.append((0, stop))
+            continue
+
+        match_count = sum(1 for c in input_lower if c in stop_lower)
+        ratio = match_count / max(len(input_lower), len(stop_lower))
+
+        if ratio >= 0.6:
+            scored.append((1 - ratio, stop))
+
+    scored.sort(key=lambda x: x[0])
+    return [s[1] for s in scored[:3]]
+
+
 def handle_board(sender, parts):
     if len(parts) < 3:
         return "To report boarding send: boarded [your stop] [destination]\nExample: boarded ikeja ikorodu"
 
     from_stop = parts[1].title()
-    to_stop = parts[2].upper()
-    route = to_stop
+    to_stop = " ".join(parts[2:]).title()
 
-    if get_stop_minutes(from_stop, route) is None:
-        return f"We don't recognise '{from_stop}' on the {to_stop} route yet."
-
-    # abuse prevention
-    from database import get_recent_user_report
-    recent = get_recent_user_report(sender)
-    if recent:
-        last_report_time = datetime.strptime(recent[0], "%Y-%m-%d %H:%M:%S")
-        seconds_since = (datetime.utcnow() - last_report_time).seconds
-        minutes_since = seconds_since // 60
-        wait = 10 - minutes_since
-        return f"You already reported a bus {minutes_since} minute(s) ago. Please wait {wait} more minute(s) before reporting again."
+    route = resolve_route(from_stop, to_stop)
+    if route is None:
+        suggestions = suggest_stop(from_stop)
+        if suggestions:
+            options = ", ".join(suggestions)
+            return f"We don't recognise '{from_stop}' going to '{to_stop}'. Did you mean: {options}?"
+        return f"We don't recognise that route. Text 'routes' to see all available stops."
 
     travel_minutes = get_realtime_travel(from_stop, to_stop)
     log_report(sender, from_stop, to_stop, route, travel_minutes)
 
+    next_stop, minutes_to_next = get_next_stop(from_stop, route)
+
+    message = f"Got it. Recorded a bus at {from_stop} heading to {to_stop}."
+
+    if next_stop and minutes_to_next is not None:
+        realtime_next = get_realtime_travel(from_stop, next_stop)
+        eta = realtime_next if realtime_next else minutes_to_next
+        message += f"\n\n🚏 Next stop: {next_stop} (~{eta} min away)"
+
     if travel_minutes:
-        return f"Got it. Recorded a bus at {from_stop} heading to {to_stop}. Current travel time to {to_stop}: ~{travel_minutes} mins. Thanks for reporting!"
-    else:
-        return f"Got it. Recorded a bus at {from_stop} heading to {to_stop}. Thanks for reporting!"
+        message += f"\n🏁 Total travel time to {to_stop}: ~{travel_minutes} mins"
+
+    message += "\n\nThanks for reporting!"
+    return message
+
 
 def handle_query(sender, parts):
     if len(parts) < 2:
         return "To check a bus send: [your stop] [destination]\nExample: national theatre ikorodu"
 
-    to_stop = parts[-1].upper()
+    to_stop = parts[-1].title()
     from_stop = " ".join(parts[:-1]).title()
-    route = to_stop
+
+    route = resolve_route(from_stop, to_stop)
+    if route is None:
+        suggestions = suggest_stop(from_stop)
+        if suggestions:
+            options = ", ".join(suggestions)
+            return f"We don't recognise '{from_stop}'. Did you mean: {options}?"
+        return f"We don't recognise '{from_stop}'. Text 'routes' to see all available stops."
 
     my_minutes = get_stop_minutes(from_stop, route)
-    if my_minutes is None:
-        return f"We don't recognise '{from_stop}' on the {to_stop} route yet."
 
     reports = get_recent_reports(route)
     if not reports:
-        return f"No recent bus reports for the {to_stop} route. Be the first — board a bus and text: boarded [your stop] {to_stop.lower()}"
+        return f"No recent bus reports for this route. Be the first — board a bus and text: boarded {from_stop.lower()} {to_stop.lower()}"
 
     candidates = []
 
     for reported_stop, timestamp, travel_minutes, reported_minutes in reports:
         minutes_since_report = (datetime.utcnow() - datetime.strptime(timestamp, "%Y-%m-%d %H:%M:%S")).seconds // 60
-
-        if travel_minutes:
-            minutes_remaining_to_destination = travel_minutes - minutes_since_report
-            destination_minutes = get_stop_minutes(to_stop, route) or 0
-            minutes_to_you = my_minutes - (get_stop_minutes(to_stop, route) - (minutes_remaining_to_destination - (get_stop_minutes(to_stop, route) - my_minutes)))
-            # simpler: how far has bus traveled, is it behind or ahead of querying stop
-            minutes_bus_has_traveled = minutes_since_report
-            bus_position_minutes = reported_minutes + minutes_bus_has_traveled
-            minutes_to_you = my_minutes - bus_position_minutes
-        else:
-            bus_position_minutes = reported_minutes + minutes_since_report
-            minutes_to_you = my_minutes - bus_position_minutes
+        bus_position_minutes = reported_minutes + minutes_since_report
+        minutes_to_you = my_minutes - bus_position_minutes
 
         if minutes_to_you >= 0:
             candidates.append((minutes_to_you, reported_stop))
 
     if not candidates:
-        return f"All recent buses have already passed {from_stop} heading to {to_stop}. Waiting for new reports."
+        return f"All recent buses have already passed {from_stop}. Waiting for new reports."
 
     candidates.sort(key=lambda x: x[0])
     closest_minutes, closest_stop = candidates[0]
@@ -160,7 +199,31 @@ def handle_query(sender, parts):
         if closest_minutes == 0:
             return f"🚌 A bus is arriving at {from_stop} now."
         return f"🚌 Next bus to {to_stop}: ~{closest_minutes} minute(s) away from {from_stop}."
-    
+
+
+def handle_routes():
+    from database import get_all_routes
+    routes = get_all_routes()
+
+    if not routes:
+        return "No routes available yet."
+
+    message = "🚌 Available BusBoard Routes\n"
+    message += "─────────────────────\n"
+
+    current_route = None
+    for stop_name, route, order_index in routes:
+        if route != current_route:
+            current_route = route
+            message += f"\n📍 {route}\n"
+        arrow = "└─" if order_index == 0 else "  →"
+        message += f"{arrow} {stop_name}\n"
+
+    message += "\n─────────────────────"
+    message += "\nTo board: boarded [your stop] [destination]"
+    message += "\nExample: boarded ikeja ikorodu"
+    return message
+
 
 def process_message(sender, text):
     parts = text.strip().lower().split()
@@ -184,32 +247,12 @@ def get_help():
         "Commands:\n"
         "1. Report a bus:\n"
         "   boarded [your stop] [destination]\n"
-        "   Example: boarded ikeja ikorodu\n\n"
+        "   Example: boarded ikeja ikorodu\n"
+        "   Example: boarded ikorodu ikeja\n\n"
         "2. Check next bus:\n"
         "   [your stop] [destination]\n"
-        "   Example: ojota ikorodu\n\n"
+        "   Example: ojota ikorodu\n"
+        "   Example: ketu ikeja\n\n"
         "3. routes - see all routes and stops\n\n"
         "4. help - show this message"
     )
-def handle_routes():
-    from database import get_all_routes
-    routes = get_all_routes()
-
-    if not routes:
-        return "No routes available yet."
-
-    message = "🚌 Available BusBoard Routes\n"
-    message += "─────────────────────\n"
-
-    current_route = None
-    for stop_name, route, order_index in routes:
-        if route != current_route:
-            current_route = route
-            message += f"\n📍 {route}\n"
-        arrow = "└─" if order_index == 0 else "  →"
-        message += f"{arrow} {stop_name}\n"
-
-    message += "\n─────────────────────"
-    message += "\nTo board: boarded [stop] [route]"
-    message += "\nExample: boarded ikeja ikorodu"
-    return message

@@ -31,19 +31,54 @@ ROUTES = {
         ("Agege",           3.3100, 6.6200),
         ("Abule Egba",      3.2700, 6.6300),
     ],
+    "IKEJA-FROM-IKORODU": [
+        ("Ikorodu",         3.5200, 6.6100),
+        ("Mile 12",         3.3900, 6.6000),
+        ("Ojota",           3.3800, 6.5600),
+        ("Ketu",            3.3900, 6.5700),
+        ("Ikeja",           3.3360, 6.5956),
+    ],
+    "IKEJA-FROM-CMS": [
+        ("CMS",             3.3903, 6.4541),
+        ("National Theatre", 3.3750, 6.4969),
+        ("Ojuelegba",       3.3583, 6.5022),
+        ("Yaba",            3.3700, 6.5050),
+        ("Mushin",          3.3500, 6.5300),
+        ("Oshodi",          3.3300, 6.5550),
+        ("Ikeja",           3.3360, 6.5956),
+    ],
+    "IKEJA-FROM-AYOBO": [
+        ("Ayobo",           3.2700, 6.6400),
+        ("Agege",           3.3100, 6.6200),
+        ("Ikeja",           3.3360, 6.5956),
+    ],
+    "IKEJA-FROM-ABULE EGBA": [
+        ("Abule Egba",      3.2700, 6.6300),
+        ("Agege",           3.3100, 6.6200),
+        ("Ikeja",           3.3360, 6.5956),
+    ],
 }
 
 
-def get_travel_time(from_coords, to_coords):
+def get_travel_time(from_coords: tuple, to_coords: tuple) -> int:
+    """Fetch travel time between two coordinates using OpenRouteService.
+
+    Args:
+        from_coords: Tuple of (longitude, latitude) for origin.
+        to_coords: Tuple of (longitude, latitude) for destination.
+
+    Returns:
+        Travel time in minutes, or None if request fails.
+    """
     url = "https://api.openrouteservice.org/v2/directions/driving-car"
     headers = {
         "Authorization": config.ORS_API_KEY,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
     payload = {
         "coordinates": [
             [from_coords[0], from_coords[1]],
-            [to_coords[0], to_coords[1]]
+            [to_coords[0], to_coords[1]],
         ]
     }
     try:
@@ -56,7 +91,8 @@ def get_travel_time(from_coords, to_coords):
         return None
 
 
-def update_routes():
+def update_routes() -> None:
+    """Fetch real travel times for all routes and update the database."""
     conn = sqlite3.connect("busboard.db")
     cursor = conn.cursor()
 
@@ -77,7 +113,7 @@ def update_routes():
 
             cursor.execute(
                 "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
-                (stop_name, route_name, index, minutes)
+                (stop_name, route_name, index, minutes),
             )
             print(f"  {stop_name}: {minutes} mins from {stops[0][0]}")
 
