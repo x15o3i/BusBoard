@@ -30,6 +30,16 @@ def init_db():
         )
     ''')
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS waitlist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            contact TEXT NOT NULL,
+            source TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
     conn.commit()
     conn.close()
 
@@ -69,6 +79,39 @@ def log_report(sender, from_stop, to_stop, route, travel_minutes=None):
     )
     conn.commit()
     conn.close()
+
+
+def add_waitlist_entry(name, contact, source="landing"):
+    clean_name = name.strip() if name else None
+    clean_contact = contact.strip() if contact else None
+    clean_source = source.strip() if source else "landing"
+
+    if not clean_contact:
+        return False
+
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO waitlist (name, contact, source) VALUES (?, ?, ?)",
+        (clean_name, clean_contact, clean_source)
+    )
+    conn.commit()
+    conn.close()
+    return True
+
+
+def get_waitlist_entries(limit=200):
+    conn = sqlite3.connect("busboard.db")
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT name, contact, source, created_at
+        FROM waitlist
+        ORDER BY created_at DESC
+        LIMIT ?
+    ''', (limit,))
+    results = cursor.fetchall()
+    conn.close()
+    return results
 
 
 def get_recent_reports(route):
