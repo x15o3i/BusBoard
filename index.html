@@ -323,6 +323,10 @@
       padding: 80px 0;
     }
 
+    .section:last-of-type {
+      padding-bottom: 0;
+    }
+
     .section-title {
       font-size: 30px;
       margin-bottom: 12px;
@@ -455,7 +459,7 @@
 
     .waitlist-form {
       display: grid;
-      grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.2fr) auto;
+      grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.2fr) minmax(200px, 1.2fr) auto;
       gap: 12px;
       align-items: end;
       min-width: min(520px, 100%);
@@ -537,7 +541,7 @@
     }
 
     footer {
-      padding: 40px 0 60px;
+      padding: 20px 0;
       color: var(--muted);
       font-size: 13px;
       display: flex;
@@ -817,6 +821,10 @@
             <div class="form-field">
               <label for="waitlist-contact">WhatsApp number</label>
               <input id="waitlist-contact" name="contact" type="tel" placeholder="+234 812 000 0000" autocomplete="tel" required />
+            </div>
+            <div class="form-field">
+              <label for="waitlist-email">Email</label>
+              <input id="waitlist-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" />
             </div>
             <input type="hidden" name="source" value="landing" />
             <button class="cta-button" type="submit">Join waitlist</button>

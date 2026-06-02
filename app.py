@@ -49,16 +49,18 @@ def waitlist():
         payload = request.get_json(silent=True) or {}
         name = (payload.get("name") or "").strip()
         contact = (payload.get("contact") or "").strip()
+        email = (payload.get("email") or "").strip()
         source = (payload.get("source") or "landing").strip()
     else:
         name = (request.form.get("name") or "").strip()
         contact = (request.form.get("contact") or "").strip()
+        email = (request.form.get("email") or "").strip()
         source = (request.form.get("source") or "landing").strip()
 
     if not contact:
         return jsonify({"ok": False, "error": "Contact is required"}), 400
 
-    saved = add_waitlist_entry(name, contact, source)
+    saved = add_waitlist_entry(name, contact, email, source)
     if not saved:
         return jsonify({"ok": False, "error": "Unable to save"}), 400
 
@@ -361,12 +363,14 @@ def waitlist_dashboard():
     entries = get_waitlist_entries()
 
     rows = ""
-    for name, contact, source, created_at in entries:
+    for name, contact, email, source, created_at in entries:
         name_text = name if name else "-"
+        email_text = email if email else "-"
         rows += f"""
         <tr>
             <td>{name_text}</td>
             <td>{contact}</td>
+            <td>{email_text}</td>
             <td>{source}</td>
             <td class=\"muted\">{created_at}</td>
         </tr>
@@ -531,12 +535,13 @@ def waitlist_dashboard():
                         <tr>
                             <th>Name</th>
                             <th>Contact</th>
+                            <th>Email</th>
                             <th>Source</th>
                             <th>Signed Up</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {'<tr><td colspan="4" class="empty">No waitlist signups yet</td></tr>' if not entries else rows}
+                        {'<tr><td colspan="5" class="empty">No waitlist signups yet</td></tr>' if not entries else rows}
                     </tbody>
                 </table>
             </div>

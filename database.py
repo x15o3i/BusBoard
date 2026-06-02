@@ -35,10 +35,16 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT,
             contact TEXT NOT NULL,
+            email TEXT,
             source TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+
+    cursor.execute("PRAGMA table_info(waitlist)")
+    columns = [row[1] for row in cursor.fetchall()]
+    if "email" not in columns:
+        cursor.execute("ALTER TABLE waitlist ADD COLUMN email TEXT")
 
     conn.commit()
     conn.close()
@@ -81,9 +87,10 @@ def log_report(sender, from_stop, to_stop, route, travel_minutes=None):
     conn.close()
 
 
-def add_waitlist_entry(name, contact, source="landing"):
+def add_waitlist_entry(name, contact, email=None, source="landing"):
     clean_name = name.strip() if name else None
     clean_contact = contact.strip() if contact else None
+    clean_email = email.strip() if email else None
     clean_source = source.strip() if source else "landing"
 
     if not clean_contact:
@@ -92,8 +99,8 @@ def add_waitlist_entry(name, contact, source="landing"):
     conn = sqlite3.connect("busboard.db")
     cursor = conn.cursor()
     cursor.execute(
-        "INSERT INTO waitlist (name, contact, source) VALUES (?, ?, ?)",
-        (clean_name, clean_contact, clean_source)
+        "INSERT INTO waitlist (name, contact, email, source) VALUES (?, ?, ?, ?)",
+        (clean_name, clean_contact, clean_email, clean_source)
     )
     conn.commit()
     conn.close()
@@ -104,7 +111,7 @@ def get_waitlist_entries(limit=200):
     conn = sqlite3.connect("busboard.db")
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT name, contact, source, created_at
+        SELECT name, contact, email, source, created_at
         FROM waitlist
         ORDER BY created_at DESC
         LIMIT ?
