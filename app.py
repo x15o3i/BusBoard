@@ -296,6 +296,7 @@ def dashboard():
                 main {{ padding: 20px 16px; }}
             }}
         </style>
+        <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
@@ -514,6 +515,7 @@ def waitlist_dashboard():
                 font-family: 'Geist', sans-serif;
             }}
         </style>
+        <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
