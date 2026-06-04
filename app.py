@@ -17,6 +17,18 @@ def landing_page():
     return send_from_directory(base_dir, "index.html")
 
 
+@app.route("/style.css")
+def stylesheet():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "style.css")
+
+
+@app.route("/main.js")
+def javascript():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "main.js")
+
+
 @app.route("/webhook", methods=["GET"])
 def verify_webhook():
     """Verify webhook token for Facebook Messenger."""
@@ -101,16 +113,16 @@ def dashboard():
             *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
 
             body {{
-                background: #f5f5f4;
-                color: #1a1a1a;
+                background: rgb(240, 246, 255);
+                color: rgb(1, 27, 68);
                 font-family: 'Geist', sans-serif;
                 font-size: 14px;
                 min-height: 100vh;
             }}
 
             header {{
-                background: #fff;
-                border-bottom: 1px solid #e5e5e5;
+                background: rgb(255, 255, 255);
+                border-bottom: 1px solid rgb(221, 221, 221);
                 padding: 0 32px;
                 height: 56px;
                 display: flex;
@@ -122,17 +134,17 @@ def dashboard():
                 font-size: 16px;
                 font-weight: 700;
                 letter-spacing: -0.4px;
-                color: #1a1a1a;
+                color: rgb(1, 27, 68);
             }}
 
-            .logo span {{ color: #e85d04; }}
+            .logo span {{ color: rgb(14, 96, 226); }}
 
             .live {{
                 display: flex;
                 align-items: center;
                 gap: 6px;
                 font-size: 12px;
-                color: #666;
+                color: rgb(106, 106, 106);
                 font-family: 'Geist Mono', monospace;
             }}
 
@@ -160,11 +172,12 @@ def dashboard():
                 font-weight: 700;
                 letter-spacing: -0.5px;
                 margin-bottom: 4px;
+                color: rgb(1, 27, 68);
             }}
 
             .page-sub {{
                 font-size: 13px;
-                color: #888;
+                color: rgb(106, 106, 106);
                 margin-bottom: 28px;
             }}
 
@@ -176,15 +189,15 @@ def dashboard():
             }}
 
             .stat-card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
+                background: rgb(255, 255, 255);
+                border: 1px solid rgb(221, 221, 221);
                 border-radius: 10px;
                 padding: 20px 22px;
             }}
 
             .stat-label {{
                 font-size: 12px;
-                color: #888;
+                color: rgb(106, 106, 106);
                 margin-bottom: 10px;
                 font-weight: 500;
             }}
@@ -193,22 +206,22 @@ def dashboard():
                 font-size: 32px;
                 font-weight: 700;
                 letter-spacing: -1px;
-                color: #1a1a1a;
+                color: rgb(1, 27, 68);
                 line-height: 1;
             }}
 
-            .stat-value.accent {{ color: #e85d04; }}
+            .stat-value.accent {{ color: rgb(14, 96, 226); }}
 
             .card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
+                background: rgb(255, 255, 255);
+                border: 1px solid rgb(221, 221, 221);
                 border-radius: 10px;
                 overflow: hidden;
             }}
 
             .card-header {{
                 padding: 16px 22px;
-                border-bottom: 1px solid #e5e5e5;
+                border-bottom: 1px solid rgb(221, 221, 221);
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -217,23 +230,24 @@ def dashboard():
             .card-title {{
                 font-size: 14px;
                 font-weight: 600;
-                color: #1a1a1a;
+                color: rgb(1, 27, 68);
             }}
 
             .refresh {{
                 font-size: 12px;
-                color: #888;
+                color: rgb(106, 106, 106);
                 text-decoration: none;
                 font-family: 'Geist Mono', monospace;
                 padding: 5px 12px;
-                border: 1px solid #e5e5e5;
+                border: 1px solid rgb(221, 221, 221);
                 border-radius: 6px;
                 transition: all 0.15s;
             }}
 
             .refresh:hover {{
-                background: #f5f5f4;
-                color: #1a1a1a;
+                background: rgb(240, 246, 255);
+                color: rgb(14, 96, 226);
+                border-color: rgb(129, 168, 231);
             }}
 
             table {{
@@ -244,34 +258,34 @@ def dashboard():
             thead th {{
                 font-size: 11px;
                 font-weight: 600;
-                color: #888;
+                color: rgb(106, 106, 106);
                 text-transform: uppercase;
                 letter-spacing: 0.8px;
                 padding: 10px 22px;
                 text-align: left;
-                background: #fafafa;
-                border-bottom: 1px solid #e5e5e5;
+                background: rgb(240, 246, 255);
+                border-bottom: 1px solid rgb(221, 221, 221);
             }}
 
             tbody tr {{
-                border-bottom: 1px solid #f0f0f0;
+                border-bottom: 1px solid rgb(221, 221, 221);
                 transition: background 0.1s;
             }}
 
             tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: #fafafa; }}
+            tbody tr:hover {{ background: rgb(240, 246, 255); }}
 
             tbody td {{
                 padding: 13px 22px;
                 font-size: 13px;
-                color: #1a1a1a;
+                color: rgb(71, 71, 71);
                 font-family: 'Geist Mono', monospace;
             }}
 
             .tag {{
-                background: #fff4ee;
-                color: #e85d04;
-                border: 1px solid #fcd9c4;
+                background: rgb(193, 232, 253);
+                color: rgb(29, 78, 216);
+                border: 1px solid rgb(129, 168, 231);
                 padding: 2px 9px;
                 border-radius: 4px;
                 font-size: 11px;
@@ -280,14 +294,14 @@ def dashboard():
             }}
 
             .muted {{
-                color: #aaa !important;
+                color: rgb(106, 106, 106) !important;
                 font-size: 12px !important;
             }}
 
             .empty {{
                 text-align: center;
                 padding: 48px;
-                color: #aaa;
+                color: rgb(106, 106, 106);
                 font-family: 'Geist', sans-serif;
             }}
 
@@ -388,16 +402,16 @@ def waitlist_dashboard():
             *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
 
             body {{
-                background: #f5f5f4;
-                color: #1a1a1a;
+                background: rgb(240, 246, 255);
+                color: rgb(1, 27, 68);
                 font-family: 'Geist', sans-serif;
                 font-size: 14px;
                 min-height: 100vh;
             }}
 
             header {{
-                background: #fff;
-                border-bottom: 1px solid #e5e5e5;
+                background: rgb(255, 255, 255);
+                border-bottom: 1px solid rgb(221, 221, 221);
                 padding: 0 32px;
                 height: 56px;
                 display: flex;
@@ -409,10 +423,10 @@ def waitlist_dashboard():
                 font-size: 16px;
                 font-weight: 700;
                 letter-spacing: -0.4px;
-                color: #1a1a1a;
+                color: rgb(1, 27, 68);
             }}
 
-            .logo span {{ color: #e85d04; }}
+            .logo span {{ color: rgb(14, 96, 226); }}
 
             main {{
                 max-width: 1100px;
@@ -425,24 +439,25 @@ def waitlist_dashboard():
                 font-weight: 700;
                 letter-spacing: -0.5px;
                 margin-bottom: 4px;
+                color: rgb(1, 27, 68);
             }}
 
             .page-sub {{
                 font-size: 13px;
-                color: #888;
+                color: rgb(106, 106, 106);
                 margin-bottom: 24px;
             }}
 
             .card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
+                background: rgb(255, 255, 255);
+                border: 1px solid rgb(221, 221, 221);
                 border-radius: 10px;
                 overflow: hidden;
             }}
 
             .card-header {{
                 padding: 16px 22px;
-                border-bottom: 1px solid #e5e5e5;
+                border-bottom: 1px solid rgb(221, 221, 221);
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -451,23 +466,24 @@ def waitlist_dashboard():
             .card-title {{
                 font-size: 14px;
                 font-weight: 600;
-                color: #1a1a1a;
+                color: rgb(1, 27, 68);
             }}
 
             .refresh {{
                 font-size: 12px;
-                color: #888;
+                color: rgb(106, 106, 106);
                 text-decoration: none;
                 font-family: 'Geist Mono', monospace;
                 padding: 5px 12px;
-                border: 1px solid #e5e5e5;
+                border: 1px solid rgb(221, 221, 221);
                 border-radius: 6px;
                 transition: all 0.15s;
             }}
 
             .refresh:hover {{
-                background: #f5f5f4;
-                color: #1a1a1a;
+                background: rgb(240, 246, 255);
+                color: rgb(14, 96, 226);
+                border-color: rgb(129, 168, 231);
             }}
 
             table {{
@@ -478,39 +494,39 @@ def waitlist_dashboard():
             thead th {{
                 font-size: 11px;
                 font-weight: 600;
-                color: #888;
+                color: rgb(106, 106, 106);
                 text-transform: uppercase;
                 letter-spacing: 0.8px;
                 padding: 10px 22px;
                 text-align: left;
-                background: #fafafa;
-                border-bottom: 1px solid #e5e5e5;
+                background: rgb(240, 246, 255);
+                border-bottom: 1px solid rgb(221, 221, 221);
             }}
 
             tbody tr {{
-                border-bottom: 1px solid #f0f0f0;
+                border-bottom: 1px solid rgb(221, 221, 221);
                 transition: background 0.1s;
             }}
 
             tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: #fafafa; }}
+            tbody tr:hover {{ background: rgb(240, 246, 255); }}
 
             tbody td {{
                 padding: 13px 22px;
                 font-size: 13px;
-                color: #1a1a1a;
+                color: rgb(71, 71, 71);
                 font-family: 'Geist Mono', monospace;
             }}
 
             .muted {{
-                color: #aaa !important;
+                color: rgb(106, 106, 106) !important;
                 font-size: 12px !important;
             }}
 
             .empty {{
                 text-align: center;
                 padding: 48px;
-                color: #aaa;
+                color: rgb(106, 106, 106);
                 font-family: 'Geist', sans-serif;
             }}
         </style>
