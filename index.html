@@ -32,7 +32,7 @@
 
       <section class="hero">
         <div class="hero-copy reveal" data-delay="0s">
-          <h1 class="hero-title">Know when the next BRT arrives <span>from WhatsApp</span>.</h1>
+          <h1 class="hero-title">Know when the next BRT arrives <span>on WhatsApp</span>.</h1>
           <p class="hero-sub">BusBoard turns rider messages into live arrival estimates. No app. No accounts. Just text
             when you board, and everyone else gets the ETA.</p>
           <div class="hero-actions">
@@ -211,17 +211,32 @@
         </div>
         <div class="faq">
           <div class="faq-item reveal" data-delay="0.05s">
-            <h4>Do I need an app?</h4>
-            <p>No. BusBoard lives entirely inside WhatsApp. If you can text, you can use it.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>Do I need an app?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>No. BusBoard lives entirely inside WhatsApp. If you can text, you can use it.</p>
+            </div>
           </div>
           <div class="faq-item reveal" data-delay="0.1s">
-            <h4>How accurate are the ETAs?</h4>
-            <p>ETAs are based on the freshest rider reports and a routing estimate. Accuracy improves as more people
-              report.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>How accurate are the ETAs?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>ETAs are based on the freshest rider reports and a routing estimate. Accuracy improves as more people
+                report.</p>
+            </div>
           </div>
           <div class="faq-item reveal" data-delay="0.15s">
-            <h4>What happens if no one reports?</h4>
-            <p>BusBoard will tell you there are no fresh reports and prompt a rider to board and report.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>What happens if no one reports?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>BusBoard will tell you there are no fresh reports and prompt a rider to board and report.</p>
+            </div>
           </div>
         </div>
       </section>

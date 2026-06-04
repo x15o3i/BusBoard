@@ -19,6 +19,26 @@ revealItems.forEach((item) => {
   observer.observe(item);
 });
 
+// ── FAQ accordion ──────────────────────────────────────────
+document.querySelectorAll(".faq-trigger").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    const item = trigger.closest(".faq-item");
+    const isOpen = item.classList.contains("is-open");
+
+    // Close all items
+    document.querySelectorAll(".faq-item").forEach((el) => {
+      el.classList.remove("is-open");
+      el.querySelector(".faq-trigger").setAttribute("aria-expanded", "false");
+    });
+
+    // If it wasn't open, open it
+    if (!isOpen) {
+      item.classList.add("is-open");
+      trigger.setAttribute("aria-expanded", "true");
+    }
+  });
+});
+
 const waitlistForm = document.getElementById("waitlist-form");
 const waitlistStatus = document.getElementById("waitlist-status");
 if (waitlistForm && waitlistStatus) {
