@@ -1,6 +1,19 @@
 if (window.location.hash) {
   history.replaceState(null, "", window.location.pathname + window.location.search);
 }
+
+// ── Smooth scroll for all internal anchor links ─────────────
+document.querySelectorAll('a[href^="#"]').forEach((link) => {
+  link.addEventListener("click", (e) => {
+    const id = link.getAttribute("href").slice(1);
+    const target = document.getElementById(id);
+    if (target) {
+      e.preventDefault();
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      history.pushState(null, "", "#" + id);
+    }
+  });
+});
 document.documentElement.classList.add("js");
 const revealItems = document.querySelectorAll(".reveal");
 const observer = new IntersectionObserver((entries) => {

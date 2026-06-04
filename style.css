@@ -44,6 +44,8 @@
 
 html {
   scroll-behavior: auto;
+  overscroll-behavior: none;
+  background: var(--color-blue-900);
 }
 
 /* ── Body & background ─────────────────────────────────────── */
@@ -56,6 +58,7 @@ body {
     var(--color-blue-50);
   line-height: 1.5;
   overflow-x: clip;
+  overscroll-behavior: none;
 }
 
 /* ── Page decorative blobs ─────────────────────────────────── */

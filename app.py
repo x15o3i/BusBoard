@@ -4,7 +4,11 @@ from flask import Flask, request, jsonify, send_from_directory
 import os
 import config
 from bot import parse_message, process_message, send_message
-from database import init_db, seed_routes, add_waitlist_entry, get_waitlist_entries
+from database import (
+    init_db, seed_routes,
+    add_waitlist_entry, get_waitlist_entries,
+    get_all_reports, get_stats
+)
 
 app = Flask(__name__)
 init_db()
@@ -27,6 +31,12 @@ def stylesheet():
 def javascript():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return send_from_directory(base_dir, "main.js")
+
+
+@app.route("/dashboard.css")
+def dashboard_css():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "dashboard.css")
 
 
 @app.route("/webhook", methods=["GET"])
@@ -78,7 +88,6 @@ def waitlist():
 
     return jsonify({"ok": True}), 200
 
-from database import init_db, seed_routes, get_all_reports, get_stats
 
 @app.route("/dashboard")
 def dashboard():
@@ -107,219 +116,25 @@ def dashboard():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>BusBoard Admin</title>
-        <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-        <style>
-            *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-
-            body {{
-                background: rgb(240, 246, 255);
-                color: rgb(1, 27, 68);
-                font-family: 'Geist', sans-serif;
-                font-size: 14px;
-                min-height: 100vh;
-            }}
-
-            header {{
-                background: rgb(255, 255, 255);
-                border-bottom: 1px solid rgb(221, 221, 221);
-                padding: 0 32px;
-                height: 56px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .logo {{
-                font-size: 16px;
-                font-weight: 700;
-                letter-spacing: -0.4px;
-                color: rgb(1, 27, 68);
-            }}
-
-            .logo span {{ color: rgb(14, 96, 226); }}
-
-            .live {{
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                font-size: 12px;
-                color: rgb(106, 106, 106);
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .dot {{
-                width: 7px;
-                height: 7px;
-                background: #22c55e;
-                border-radius: 50%;
-                animation: blink 1.5s infinite;
-            }}
-
-            @keyframes blink {{
-                0%, 100% {{ opacity: 1; }}
-                50% {{ opacity: 0.3; }}
-            }}
-
-            main {{
-                max-width: 1100px;
-                margin: 0 auto;
-                padding: 32px 24px;
-            }}
-
-            .page-title {{
-                font-size: 22px;
-                font-weight: 700;
-                letter-spacing: -0.5px;
-                margin-bottom: 4px;
-                color: rgb(1, 27, 68);
-            }}
-
-            .page-sub {{
-                font-size: 13px;
-                color: rgb(106, 106, 106);
-                margin-bottom: 28px;
-            }}
-
-            .stats-grid {{
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 14px;
-                margin-bottom: 28px;
-            }}
-
-            .stat-card {{
-                background: rgb(255, 255, 255);
-                border: 1px solid rgb(221, 221, 221);
-                border-radius: 10px;
-                padding: 20px 22px;
-            }}
-
-            .stat-label {{
-                font-size: 12px;
-                color: rgb(106, 106, 106);
-                margin-bottom: 10px;
-                font-weight: 500;
-            }}
-
-            .stat-value {{
-                font-size: 32px;
-                font-weight: 700;
-                letter-spacing: -1px;
-                color: rgb(1, 27, 68);
-                line-height: 1;
-            }}
-
-            .stat-value.accent {{ color: rgb(14, 96, 226); }}
-
-            .card {{
-                background: rgb(255, 255, 255);
-                border: 1px solid rgb(221, 221, 221);
-                border-radius: 10px;
-                overflow: hidden;
-            }}
-
-            .card-header {{
-                padding: 16px 22px;
-                border-bottom: 1px solid rgb(221, 221, 221);
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .card-title {{
-                font-size: 14px;
-                font-weight: 600;
-                color: rgb(1, 27, 68);
-            }}
-
-            .refresh {{
-                font-size: 12px;
-                color: rgb(106, 106, 106);
-                text-decoration: none;
-                font-family: 'Geist Mono', monospace;
-                padding: 5px 12px;
-                border: 1px solid rgb(221, 221, 221);
-                border-radius: 6px;
-                transition: all 0.15s;
-            }}
-
-            .refresh:hover {{
-                background: rgb(240, 246, 255);
-                color: rgb(14, 96, 226);
-                border-color: rgb(129, 168, 231);
-            }}
-
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-            }}
-
-            thead th {{
-                font-size: 11px;
-                font-weight: 600;
-                color: rgb(106, 106, 106);
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 10px 22px;
-                text-align: left;
-                background: rgb(240, 246, 255);
-                border-bottom: 1px solid rgb(221, 221, 221);
-            }}
-
-            tbody tr {{
-                border-bottom: 1px solid rgb(221, 221, 221);
-                transition: background 0.1s;
-            }}
-
-            tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: rgb(240, 246, 255); }}
-
-            tbody td {{
-                padding: 13px 22px;
-                font-size: 13px;
-                color: rgb(71, 71, 71);
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .tag {{
-                background: rgb(193, 232, 253);
-                color: rgb(29, 78, 216);
-                border: 1px solid rgb(129, 168, 231);
-                padding: 2px 9px;
-                border-radius: 4px;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.5px;
-            }}
-
-            .muted {{
-                color: rgb(106, 106, 106) !important;
-                font-size: 12px !important;
-            }}
-
-            .empty {{
-                text-align: center;
-                padding: 48px;
-                color: rgb(106, 106, 106);
-                font-family: 'Geist', sans-serif;
-            }}
-
-            @media (max-width: 768px) {{
-                .stats-grid {{ grid-template-columns: repeat(2, 1fr); }}
-                main {{ padding: 20px 16px; }}
-            }}
-        </style>
+        <title>BusBoard — Admin Dashboard</title>
+        <link rel="stylesheet" href="/dashboard.css">
     </head>
     <body>
         <header>
-            <div class="logo">Bus<span>Board</span></div>
-            <div class="live"><div class="dot"></div> Live</div>
+            <a class="logo" href="/">
+                <span class="badge">BB</span>
+                BusBoard
+            </a>
+            <div class="header-nav">
+                <a class="btn" href="/waitlist-dashboard">Waitlist</a>
+                <a class="btn" href="/dashboard">↻ Refresh</a>
+                <span class="live-badge"><span class="dot"></span> Live</span>
+            </div>
         </header>
 
         <main>
             <div class="page-title">Admin Dashboard</div>
-            <div class="page-sub">Real-time bus activity across all routes</div>
+            <div class="page-sub">Real-time bus activity across all routes · auto-refreshes every 30 s</div>
 
             <div class="stats-grid">
                 <div class="stat-card">
@@ -343,7 +158,6 @@ def dashboard():
             <div class="card">
                 <div class="card-header">
                     <span class="card-title">Recent Reports</span>
-                    <a href="/dashboard" class="refresh">↻ Refresh</a>
                 </div>
                 <table>
                     <thead>
@@ -363,13 +177,13 @@ def dashboard():
             </div>
         </main>
 
-        <script>
-            setTimeout(() => location.reload(), 30000);
-        </script>
+        <script>setTimeout(() => location.reload(), 30000);</script>
     </body>
     </html>
     """
     return html
+
+
 
 
 @app.route("/waitlist-dashboard")
@@ -392,159 +206,32 @@ def waitlist_dashboard():
 
     html = f"""
     <!DOCTYPE html>
-    <html lang=\"en\">
+    <html lang="en">
     <head>
-        <meta charset=\"UTF-8\">
-        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
-        <title>BusBoard Waitlist</title>
-        <link href=\"https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap\" rel=\"stylesheet\">
-        <style>
-            *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-
-            body {{
-                background: rgb(240, 246, 255);
-                color: rgb(1, 27, 68);
-                font-family: 'Geist', sans-serif;
-                font-size: 14px;
-                min-height: 100vh;
-            }}
-
-            header {{
-                background: rgb(255, 255, 255);
-                border-bottom: 1px solid rgb(221, 221, 221);
-                padding: 0 32px;
-                height: 56px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .logo {{
-                font-size: 16px;
-                font-weight: 700;
-                letter-spacing: -0.4px;
-                color: rgb(1, 27, 68);
-            }}
-
-            .logo span {{ color: rgb(14, 96, 226); }}
-
-            main {{
-                max-width: 1100px;
-                margin: 0 auto;
-                padding: 32px 24px;
-            }}
-
-            .page-title {{
-                font-size: 22px;
-                font-weight: 700;
-                letter-spacing: -0.5px;
-                margin-bottom: 4px;
-                color: rgb(1, 27, 68);
-            }}
-
-            .page-sub {{
-                font-size: 13px;
-                color: rgb(106, 106, 106);
-                margin-bottom: 24px;
-            }}
-
-            .card {{
-                background: rgb(255, 255, 255);
-                border: 1px solid rgb(221, 221, 221);
-                border-radius: 10px;
-                overflow: hidden;
-            }}
-
-            .card-header {{
-                padding: 16px 22px;
-                border-bottom: 1px solid rgb(221, 221, 221);
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .card-title {{
-                font-size: 14px;
-                font-weight: 600;
-                color: rgb(1, 27, 68);
-            }}
-
-            .refresh {{
-                font-size: 12px;
-                color: rgb(106, 106, 106);
-                text-decoration: none;
-                font-family: 'Geist Mono', monospace;
-                padding: 5px 12px;
-                border: 1px solid rgb(221, 221, 221);
-                border-radius: 6px;
-                transition: all 0.15s;
-            }}
-
-            .refresh:hover {{
-                background: rgb(240, 246, 255);
-                color: rgb(14, 96, 226);
-                border-color: rgb(129, 168, 231);
-            }}
-
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-            }}
-
-            thead th {{
-                font-size: 11px;
-                font-weight: 600;
-                color: rgb(106, 106, 106);
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 10px 22px;
-                text-align: left;
-                background: rgb(240, 246, 255);
-                border-bottom: 1px solid rgb(221, 221, 221);
-            }}
-
-            tbody tr {{
-                border-bottom: 1px solid rgb(221, 221, 221);
-                transition: background 0.1s;
-            }}
-
-            tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: rgb(240, 246, 255); }}
-
-            tbody td {{
-                padding: 13px 22px;
-                font-size: 13px;
-                color: rgb(71, 71, 71);
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .muted {{
-                color: rgb(106, 106, 106) !important;
-                font-size: 12px !important;
-            }}
-
-            .empty {{
-                text-align: center;
-                padding: 48px;
-                color: rgb(106, 106, 106);
-                font-family: 'Geist', sans-serif;
-            }}
-        </style>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>BusBoard — Waitlist</title>
+        <link rel="stylesheet" href="/dashboard.css">
     </head>
     <body>
         <header>
-            <div class=\"logo\">Bus<span>Board</span></div>
-            <a href=\"/dashboard\" class=\"refresh\">View Reports</a>
+            <a class="logo" href="/">
+                <span class="badge">BB</span>
+                BusBoard
+            </a>
+            <div class="header-nav">
+                <a class="btn" href="/dashboard">Reports</a>
+                <a class="btn" href="/waitlist-dashboard">↻ Refresh</a>
+            </div>
         </header>
 
         <main>
-            <div class=\"page-title\">Waitlist Dashboard</div>
-            <div class=\"page-sub\">Most recent signups from the landing page</div>
+            <div class="page-title">Waitlist Dashboard</div>
+            <div class="page-sub">Most recent signups from the landing page</div>
 
-            <div class=\"card\">
-                <div class=\"card-header\">
-                    <span class=\"card-title\">Waitlist Signups</span>
-                    <a href=\"/waitlist-dashboard\" class=\"refresh\">Refresh</a>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Waitlist Signups ({len(entries)})</span>
                 </div>
                 <table>
                     <thead>
@@ -565,6 +252,10 @@ def waitlist_dashboard():
     </body>
     </html>
     """
+    return html
+
+
+
     return html
 
 
