@@ -1,14 +1,35 @@
 """Flask webhook server for WhatsApp BusBoard bot."""
 
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, Response
 import os
 import config
+from functools import wraps
 from bot import parse_message, process_message, send_message
 from database import (
     init_db, seed_routes,
     add_waitlist_entry, get_waitlist_entries,
     get_all_reports, get_stats
 )
+
+def check_auth(username, password):
+    """This function is called to check if a username / password combination is valid."""
+    return username == config.ADMIN_USERNAME and password == config.ADMIN_PASSWORD
+
+def authenticate():
+    """Sends a 401 response that enables basic auth"""
+    return Response(
+    'Could not verify your access level for that URL.\n'
+    'You have to login with proper credentials', 401,
+    {'WWW-Authenticate': 'Basic realm="BusBoard Admin"'})
+
+def requires_auth(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth = request.authorization
+        if not auth or not check_auth(auth.username, auth.password):
+            return authenticate()
+        return f(*args, **kwargs)
+    return decorated
 
 app = Flask(__name__)
 init_db()
@@ -90,6 +111,7 @@ def waitlist():
 
 
 @app.route("/dashboard")
+@requires_auth
 def dashboard():
     reports = get_all_reports()
     stats = get_stats()
@@ -187,6 +209,7 @@ def dashboard():
 
 
 @app.route("/waitlist-dashboard")
+@requires_auth
 def waitlist_dashboard():
     entries = get_waitlist_entries()
 
