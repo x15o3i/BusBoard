@@ -10,7 +10,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
 </head>
 
 <body>
@@ -52,10 +53,21 @@
               <span>Lagos BRT - Live feed</span>
               <span class="live-dot" aria-hidden="true"></span>
             </div>
-            <div class="board-row"><strong>Ojota - CMS</strong><span>6 min</span><span>Boarded at Ketu</span></div>
-            <div class="board-row"><strong>Mile 12 - Ikorodu</strong><span>11 min</span><span>Boarded at Ojota</span>
+            <div class="board-row">
+              <strong>Ojota - CMS</strong>
+              <div class="slot-wrapper"><div class="slot-reel"><span>6 min</span><span>5 min</span><span>6 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-2"><span>Boarded at Ketu</span><span>Passing Ojota</span><span>Boarded at Ketu</span></div></div>
             </div>
-            <div class="board-row"><strong>Yaba - Ikeja</strong><span>4 min</span><span>Boarded at Mushin</span></div>
+            <div class="board-row">
+              <strong>Mile 12 - Ikorodu</strong>
+              <div class="slot-wrapper"><div class="slot-reel delay-1"><span>11 min</span><span>10 min</span><span>11 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-3"><span>Boarded at Ojota</span><span>Approaching Mile 12</span><span>Boarded at Ojota</span></div></div>
+            </div>
+            <div class="board-row">
+              <strong>Yaba - Ikeja</strong>
+              <div class="slot-wrapper"><div class="slot-reel delay-2"><span>4 min</span><span>3 min</span><span>4 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-1"><span>Boarded at Mushin</span><span>Arriving Yaba</span><span>Boarded at Mushin</span></div></div>
+            </div>
           </div>
 
           <div class="chat-stack">
@@ -63,9 +75,15 @@
             <div class="chat-bubble">BusBoard: Next bus to Ikorodu is 12 minutes away from Ojota.</div>
           </div>
 
-          <div class="map-card">
-            <div class="map-title">Route pulse</div>
-            <div class="map-line"></div>
+          <div class="community-card">
+            <div class="avatar-stack">
+              <div class="avatar" style="background: #e6f2ff; color: #0e60e2;">OO</div>
+              <div class="avatar" style="background: #fdf3c7; color: #d97706;">KA</div>
+              <div class="avatar" style="background: #dcfce7; color: #166534;">JD</div>
+            </div>
+            <div class="community-text">
+              <strong>+1.2k riders</strong><br>active today
+            </div>
           </div>
         </div>
       </section>
@@ -146,7 +164,7 @@
               <strong>Real time signals</strong>
             </div>
             <div class="signal-card">
-              <span>OpenRouteService fallback</span>
+              <span>OpenRouteService</span>
               <strong>Reliable estimates</strong>
             </div>
 

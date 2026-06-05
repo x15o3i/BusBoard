@@ -183,6 +183,7 @@ nav a:hover {
   gap: 24px;
   align-items: center;
   padding: 60px 0 90px;
+  min-height: calc(100vh - 90px);
 }
 
 .hero-copy {
@@ -243,6 +244,26 @@ nav a:hover {
   padding: 24px;
   box-shadow: var(--shadow);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.board::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+  transform: skewX(-20deg);
+  animation: board-sweep 7s infinite;
+  pointer-events: none;
+}
+
+@keyframes board-sweep {
+  0% { left: -100%; }
+  20%, 100% { left: 200%; }
 }
 
 .board-top {
@@ -266,12 +287,24 @@ nav a:hover {
 
 .board-row {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr 0.6fr;
+  grid-template-columns: 1fr 0.8fr 1.2fr;
   gap: 8px;
   padding: 10px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 14px;
 }
+
+@keyframes row-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.is-visible .board-row {
+  animation: row-enter 0.5s ease backwards;
+}
+.is-visible .board-row:nth-child(2) { animation-delay: 0.3s; }
+.is-visible .board-row:nth-child(3) { animation-delay: 0.45s; }
+.is-visible .board-row:nth-child(4) { animation-delay: 0.6s; }
 
 .board-row:last-child {
   border-bottom: none;
@@ -280,6 +313,34 @@ nav a:hover {
 .board-row strong {
   color: var(--color-white);
   font-weight: 600;
+}
+
+/* ── Slot Machine Animation ────────────────────────────────── */
+.slot-wrapper {
+  display: inline-block;
+  height: 1.5em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.slot-reel {
+  display: flex;
+  flex-direction: column;
+  animation: slot-machine 8s infinite cubic-bezier(0.85, 0, 0.15, 1);
+}
+.slot-reel > span {
+  height: 1.5em;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.slot-reel.delay-1 { animation-delay: 1.5s; animation-duration: 9s; }
+.slot-reel.delay-2 { animation-delay: 3s; animation-duration: 10s; }
+.slot-reel.delay-3 { animation-delay: 0.5s; animation-duration: 7s; }
+
+@keyframes slot-machine {
+  0%, 35% { transform: translateY(0); }
+  45%, 85% { transform: translateY(-1.5em); }
+  95%, 100% { transform: translateY(-3.0em); }
 }
 
 /* ── Chat bubbles ──────────────────────────────────────────── */
@@ -304,45 +365,60 @@ nav a:hover {
   color: var(--color-blue-500);
 }
 
-/* ── Map card ──────────────────────────────────────────────── */
-.map-card {
+/* ── Community Avatar Stack ──────────────────────────────────── */
+.community-card {
   position: absolute;
   right: -20px;
   top: 20px;
   background: var(--color-white);
   border-radius: 16px;
   border: 1px solid var(--color-gray-200);
-  padding: 14px;
-  width: 180px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   box-shadow: var(--shadow);
+  animation: float-card 6s ease-in-out infinite;
 }
 
-.map-title {
-  font-size: 12px;
-  font-family: "IBM Plex Mono", monospace;
-  color: var(--muted);
-  margin-bottom: 10px;
+@keyframes float-card {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
 }
 
-.map-line {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-blue-700), var(--color-blue-500));
-  position: relative;
-  overflow: hidden;
+.avatar-stack {
+  display: flex;
+  align-items: center;
 }
 
-.map-line::after {
-  content: "";
-  width: 12px;
-  height: 12px;
+.avatar {
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--color-white);
-  border: 2px solid var(--color-blue-500);
-  position: absolute;
-  top: 50%;
-  left: 68%;
-  transform: translateY(-50%);
+  border: 2px solid var(--color-white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: "Space Grotesk", sans-serif;
+  margin-left: -10px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+}
+
+.avatar:first-child {
+  margin-left: 0;
+}
+
+.community-text {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.community-text strong {
+  color: var(--color-blue-900);
+  font-size: 13px;
 }
 
 /* ── Sections ──────────────────────────────────────────────── */
@@ -431,6 +507,32 @@ nav a:hover {
   justify-content: space-between;
   font-family: "IBM Plex Mono", monospace;
   font-size: 13px;
+  transition: transform 0.3s ease, border-color 0.3s ease;
+  animation: led-breathe 4s infinite ease-in-out;
+  cursor: default;
+}
+
+.signal-card:nth-child(2) {
+  animation-delay: 2s;
+}
+
+.signal-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--color-blue-300);
+  animation-play-state: paused;
+}
+
+@keyframes led-breathe {
+  0%, 100% {
+    box-shadow: 0 4px 12px rgba(1, 27, 68, 0.1);
+    border-color: rgba(255, 255, 255, 0.1);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 35px rgba(14, 96, 226, 0.6), inset 0 0 15px rgba(14, 96, 226, 0.2);
+    border-color: var(--color-blue-300);
+    transform: scale(1.02);
+  }
 }
 
 .signal-card strong {
