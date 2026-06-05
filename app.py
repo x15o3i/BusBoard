@@ -2,6 +2,8 @@
 
 from flask import Flask, request, jsonify, send_from_directory, Response
 import os
+import csv
+import io
 import config
 from functools import wraps
 from bot import parse_message, process_message, send_message
@@ -246,6 +248,7 @@ def waitlist_dashboard():
             </a>
             <div class="header-nav">
                 <a class="btn" href="/dashboard">Reports</a>
+                <a class="btn" href="/waitlist-export">⬇ Export CSV</a>
                 <a class="btn" href="/waitlist-dashboard">↻ Refresh</a>
             </div>
         </header>
@@ -280,8 +283,28 @@ def waitlist_dashboard():
     return html
 
 
-
-    return html
+@app.route("/waitlist-export")
+@requires_auth
+def waitlist_export():
+    entries = get_waitlist_entries()
+    
+    si = io.StringIO()
+    cw = csv.writer(si)
+    # Write header
+    cw.writerow(["Name", "Contact", "Email", "Source", "Signed Up"])
+    
+    # Write data
+    for entry in entries:
+        cw.writerow(entry)
+        
+    output = si.getvalue()
+    si.close()
+    
+    return Response(
+        output,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=busboard_waitlist.csv"}
+    )
 
 
 if __name__ == "__main__":

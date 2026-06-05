@@ -727,6 +727,8 @@ nav a:hover {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
+  min-height: 0;
+  transition: padding-bottom 0.3s ease;
 }
 
 .faq-item.is-open .faq-body {
