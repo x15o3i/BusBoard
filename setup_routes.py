@@ -1,5 +1,6 @@
 """Fetch real travel times between stops using OpenRouteService."""
 
+import time
 import requests
 import sqlite3
 import config
@@ -70,6 +71,9 @@ def get_travel_time(from_coords: tuple, to_coords: tuple) -> int:
     Returns:
         Travel time in minutes, or None if request fails.
     """
+    # Sleep to avoid rate limits (OpenRouteService has a 40 req/min limit for free tier)
+    time.sleep(1.5)
+    
     url = "https://api.openrouteservice.org/v2/directions/driving-car"
     headers = {
         "Authorization": config.ORS_API_KEY,
@@ -83,24 +87,31 @@ def get_travel_time(from_coords: tuple, to_coords: tuple) -> int:
     }
     try:
         response = requests.post(url, headers=headers, json=payload)
+        if response.status_code != 200:
+            print(f"  API Error: Status {response.status_code} - {response.text}")
+            return None
+        
         data = response.json()
+        if not isinstance(data, dict) or "routes" not in data:
+            print(f"  Unexpected API Response format: {data}")
+            return None
+            
         seconds = data["routes"][0]["summary"]["duration"]
         return round(seconds / 60)
-    except Exception:
-        print(f"  Error: {data.get('error', {}).get('message', 'unknown')}")
+    except Exception as e:
+        print(f"  Error: {e}")
         return None
 
 
 def update_routes() -> None:
     """Fetch real travel times for all routes and update the database."""
-    conn = sqlite3.connect("busboard.db")
-    cursor = conn.cursor()
+    new_route_data = []  # List of tuples: (stop_name, route_name, index, minutes)
+    routes_to_delete = set()
 
     for route_name, stops in ROUTES.items():
         print(f"\nProcessing route: {route_name}")
-        cursor.execute("DELETE FROM routes WHERE route = ?", (route_name,))
-
         origin_coords = (stops[0][1], stops[0][2])
+        routes_to_delete.add(route_name)
 
         for index, (stop_name, lon, lat) in enumerate(stops):
             if index == 0:
@@ -111,14 +122,30 @@ def update_routes() -> None:
                     print(f"  Skipping {stop_name}")
                     continue
 
-            cursor.execute(
-                "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
-                (stop_name, route_name, index, minutes),
-            )
+            new_route_data.append((stop_name, route_name, index, minutes))
             print(f"  {stop_name}: {minutes} mins from {stops[0][0]}")
 
-    conn.commit()
-    conn.close()
+    # Write to database in a single fast transaction
+    print("\nSaving updated routes to database...")
+    try:
+        conn = sqlite3.connect("busboard.db")
+        cursor = conn.cursor()
+        
+        for route_name in routes_to_delete:
+            cursor.execute("DELETE FROM routes WHERE route = ?", (route_name,))
+            
+        cursor.executemany(
+            "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
+            new_route_data
+        )
+        conn.commit()
+        print("Database updated successfully.")
+    except Exception as e:
+        print(f"Error updating database: {e}")
+    finally:
+        if 'conn' in locals():
+            conn.close()
+
     print("\nAll routes updated.")
 
 
