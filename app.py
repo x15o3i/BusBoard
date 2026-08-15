@@ -71,7 +71,7 @@ def verify_webhook():
 
     if mode == "subscribe" and token == config.VERIFY_TOKEN:
         print("Webhook verified")
-        return challenge, 200
+        return Response(challenge or "", status=200, mimetype="text/plain")
     return "Forbidden", 403
 
 
