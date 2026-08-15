@@ -71,7 +71,7 @@ def verify_webhook():
 
     if mode == "subscribe" and token == config.VERIFY_TOKEN:
         print("Webhook verified")
-        return challenge, 200
+        return Response(challenge or "", status=200, mimetype="text/plain")
     return "Forbidden", 403
 
 
@@ -143,6 +143,7 @@ def dashboard():
         <title>BusBoard — Admin Dashboard</title>
         <link rel="stylesheet" href="/dashboard.css">
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+        <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
@@ -239,6 +240,7 @@ def waitlist_dashboard():
         <title>BusBoard — Waitlist</title>
         <link rel="stylesheet" href="/dashboard.css">
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+        <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
