@@ -1,10 +1,37 @@
 """Flask webhook server for WhatsApp BusBoard bot."""
 
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, Response
 import os
+import csv
+import io
 import config
+from functools import wraps
 from bot import parse_message, process_message, send_message
-from database import init_db, seed_routes, add_waitlist_entry, get_waitlist_entries
+from database import (
+    init_db, seed_routes,
+    add_waitlist_entry, get_waitlist_entries,
+    get_all_reports, get_stats
+)
+
+def check_auth(username, password):
+    """This function is called to check if a username / password combination is valid."""
+    return username == config.ADMIN_USERNAME and password == config.ADMIN_PASSWORD
+
+def authenticate():
+    """Sends a 401 response that enables basic auth"""
+    return Response(
+    'Could not verify your access level for that URL.\n'
+    'You have to login with proper credentials', 401,
+    {'WWW-Authenticate': 'Basic realm="BusBoard Admin"'})
+
+def requires_auth(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth = request.authorization
+        if not auth or not check_auth(auth.username, auth.password):
+            return authenticate()
+        return f(*args, **kwargs)
+    return decorated
 
 app = Flask(__name__)
 init_db()
@@ -15,6 +42,24 @@ seed_routes()
 def landing_page():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return send_from_directory(base_dir, "index.html")
+
+
+@app.route("/style.css")
+def stylesheet():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "style.css")
+
+
+@app.route("/main.js")
+def javascript():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "main.js")
+
+
+@app.route("/dashboard.css")
+def dashboard_css():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(base_dir, "dashboard.css")
 
 
 @app.route("/webhook", methods=["GET"])
@@ -66,9 +111,9 @@ def waitlist():
 
     return jsonify({"ok": True}), 200
 
-from database import init_db, seed_routes, get_all_reports, get_stats
 
 @app.route("/dashboard")
+@requires_auth
 def dashboard():
     reports = get_all_reports()
     stats = get_stats()
@@ -95,218 +140,27 @@ def dashboard():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>BusBoard Admin</title>
-        <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-        <style>
-            *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-
-            body {{
-                background: #f5f5f4;
-                color: #1a1a1a;
-                font-family: 'Geist', sans-serif;
-                font-size: 14px;
-                min-height: 100vh;
-            }}
-
-            header {{
-                background: #fff;
-                border-bottom: 1px solid #e5e5e5;
-                padding: 0 32px;
-                height: 56px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .logo {{
-                font-size: 16px;
-                font-weight: 700;
-                letter-spacing: -0.4px;
-                color: #1a1a1a;
-            }}
-
-            .logo span {{ color: #e85d04; }}
-
-            .live {{
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                font-size: 12px;
-                color: #666;
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .dot {{
-                width: 7px;
-                height: 7px;
-                background: #22c55e;
-                border-radius: 50%;
-                animation: blink 1.5s infinite;
-            }}
-
-            @keyframes blink {{
-                0%, 100% {{ opacity: 1; }}
-                50% {{ opacity: 0.3; }}
-            }}
-
-            main {{
-                max-width: 1100px;
-                margin: 0 auto;
-                padding: 32px 24px;
-            }}
-
-            .page-title {{
-                font-size: 22px;
-                font-weight: 700;
-                letter-spacing: -0.5px;
-                margin-bottom: 4px;
-            }}
-
-            .page-sub {{
-                font-size: 13px;
-                color: #888;
-                margin-bottom: 28px;
-            }}
-
-            .stats-grid {{
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 14px;
-                margin-bottom: 28px;
-            }}
-
-            .stat-card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
-                border-radius: 10px;
-                padding: 20px 22px;
-            }}
-
-            .stat-label {{
-                font-size: 12px;
-                color: #888;
-                margin-bottom: 10px;
-                font-weight: 500;
-            }}
-
-            .stat-value {{
-                font-size: 32px;
-                font-weight: 700;
-                letter-spacing: -1px;
-                color: #1a1a1a;
-                line-height: 1;
-            }}
-
-            .stat-value.accent {{ color: #e85d04; }}
-
-            .card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
-                border-radius: 10px;
-                overflow: hidden;
-            }}
-
-            .card-header {{
-                padding: 16px 22px;
-                border-bottom: 1px solid #e5e5e5;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .card-title {{
-                font-size: 14px;
-                font-weight: 600;
-                color: #1a1a1a;
-            }}
-
-            .refresh {{
-                font-size: 12px;
-                color: #888;
-                text-decoration: none;
-                font-family: 'Geist Mono', monospace;
-                padding: 5px 12px;
-                border: 1px solid #e5e5e5;
-                border-radius: 6px;
-                transition: all 0.15s;
-            }}
-
-            .refresh:hover {{
-                background: #f5f5f4;
-                color: #1a1a1a;
-            }}
-
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-            }}
-
-            thead th {{
-                font-size: 11px;
-                font-weight: 600;
-                color: #888;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 10px 22px;
-                text-align: left;
-                background: #fafafa;
-                border-bottom: 1px solid #e5e5e5;
-            }}
-
-            tbody tr {{
-                border-bottom: 1px solid #f0f0f0;
-                transition: background 0.1s;
-            }}
-
-            tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: #fafafa; }}
-
-            tbody td {{
-                padding: 13px 22px;
-                font-size: 13px;
-                color: #1a1a1a;
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .tag {{
-                background: #fff4ee;
-                color: #e85d04;
-                border: 1px solid #fcd9c4;
-                padding: 2px 9px;
-                border-radius: 4px;
-                font-size: 11px;
-                font-weight: 600;
-                letter-spacing: 0.5px;
-            }}
-
-            .muted {{
-                color: #aaa !important;
-                font-size: 12px !important;
-            }}
-
-            .empty {{
-                text-align: center;
-                padding: 48px;
-                color: #aaa;
-                font-family: 'Geist', sans-serif;
-            }}
-
-            @media (max-width: 768px) {{
-                .stats-grid {{ grid-template-columns: repeat(2, 1fr); }}
-                main {{ padding: 20px 16px; }}
-            }}
-        </style>
+        <title>BusBoard — Admin Dashboard</title>
+        <link rel="stylesheet" href="/dashboard.css">
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
         <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
-            <div class="logo">Bus<span>Board</span></div>
-            <div class="live"><div class="dot"></div> Live</div>
+            <a class="logo" href="/">
+                <span class="badge">BB</span>
+                BusBoard
+            </a>
+            <div class="header-nav">
+                <a class="btn" href="/waitlist-dashboard">Waitlist</a>
+                <a class="btn" href="/dashboard">↻ Refresh</a>
+                <span class="live-badge"><span class="dot"></span> Live</span>
+            </div>
         </header>
 
         <main>
             <div class="page-title">Admin Dashboard</div>
-            <div class="page-sub">Real-time bus activity across all routes</div>
+            <div class="page-sub">Real-time bus activity across all routes · auto-refreshes every 30 s</div>
 
             <div class="stats-grid">
                 <div class="stat-card">
@@ -330,7 +184,6 @@ def dashboard():
             <div class="card">
                 <div class="card-header">
                     <span class="card-title">Recent Reports</span>
-                    <a href="/dashboard" class="refresh">↻ Refresh</a>
                 </div>
                 <table>
                     <thead>
@@ -350,16 +203,17 @@ def dashboard():
             </div>
         </main>
 
-        <script>
-            setTimeout(() => location.reload(), 30000);
-        </script>
+        <script>setTimeout(() => location.reload(), 30000);</script>
     </body>
     </html>
     """
     return html
 
 
+
+
 @app.route("/waitlist-dashboard")
+@requires_auth
 def waitlist_dashboard():
     entries = get_waitlist_entries()
 
@@ -379,158 +233,35 @@ def waitlist_dashboard():
 
     html = f"""
     <!DOCTYPE html>
-    <html lang=\"en\">
+    <html lang="en">
     <head>
-        <meta charset=\"UTF-8\">
-        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
-        <title>BusBoard Waitlist</title>
-        <link href=\"https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap\" rel=\"stylesheet\">
-        <style>
-            *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-
-            body {{
-                background: #f5f5f4;
-                color: #1a1a1a;
-                font-family: 'Geist', sans-serif;
-                font-size: 14px;
-                min-height: 100vh;
-            }}
-
-            header {{
-                background: #fff;
-                border-bottom: 1px solid #e5e5e5;
-                padding: 0 32px;
-                height: 56px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .logo {{
-                font-size: 16px;
-                font-weight: 700;
-                letter-spacing: -0.4px;
-                color: #1a1a1a;
-            }}
-
-            .logo span {{ color: #e85d04; }}
-
-            main {{
-                max-width: 1100px;
-                margin: 0 auto;
-                padding: 32px 24px;
-            }}
-
-            .page-title {{
-                font-size: 22px;
-                font-weight: 700;
-                letter-spacing: -0.5px;
-                margin-bottom: 4px;
-            }}
-
-            .page-sub {{
-                font-size: 13px;
-                color: #888;
-                margin-bottom: 24px;
-            }}
-
-            .card {{
-                background: #fff;
-                border: 1px solid #e5e5e5;
-                border-radius: 10px;
-                overflow: hidden;
-            }}
-
-            .card-header {{
-                padding: 16px 22px;
-                border-bottom: 1px solid #e5e5e5;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-
-            .card-title {{
-                font-size: 14px;
-                font-weight: 600;
-                color: #1a1a1a;
-            }}
-
-            .refresh {{
-                font-size: 12px;
-                color: #888;
-                text-decoration: none;
-                font-family: 'Geist Mono', monospace;
-                padding: 5px 12px;
-                border: 1px solid #e5e5e5;
-                border-radius: 6px;
-                transition: all 0.15s;
-            }}
-
-            .refresh:hover {{
-                background: #f5f5f4;
-                color: #1a1a1a;
-            }}
-
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-            }}
-
-            thead th {{
-                font-size: 11px;
-                font-weight: 600;
-                color: #888;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                padding: 10px 22px;
-                text-align: left;
-                background: #fafafa;
-                border-bottom: 1px solid #e5e5e5;
-            }}
-
-            tbody tr {{
-                border-bottom: 1px solid #f0f0f0;
-                transition: background 0.1s;
-            }}
-
-            tbody tr:last-child {{ border-bottom: none; }}
-            tbody tr:hover {{ background: #fafafa; }}
-
-            tbody td {{
-                padding: 13px 22px;
-                font-size: 13px;
-                color: #1a1a1a;
-                font-family: 'Geist Mono', monospace;
-            }}
-
-            .muted {{
-                color: #aaa !important;
-                font-size: 12px !important;
-            }}
-
-            .empty {{
-                text-align: center;
-                padding: 48px;
-                color: #aaa;
-                font-family: 'Geist', sans-serif;
-            }}
-        </style>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>BusBoard — Waitlist</title>
+        <link rel="stylesheet" href="/dashboard.css">
+        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
         <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
     </head>
     <body>
         <header>
-            <div class=\"logo\">Bus<span>Board</span></div>
-            <a href=\"/dashboard\" class=\"refresh\">View Reports</a>
+            <a class="logo" href="/">
+                <span class="badge">BB</span>
+                BusBoard
+            </a>
+            <div class="header-nav">
+                <a class="btn" href="/dashboard">Reports</a>
+                <a class="btn" href="/waitlist-export">⬇ Export CSV</a>
+                <a class="btn" href="/waitlist-dashboard">↻ Refresh</a>
+            </div>
         </header>
 
         <main>
-            <div class=\"page-title\">Waitlist Dashboard</div>
-            <div class=\"page-sub\">Most recent signups from the landing page</div>
+            <div class="page-title">Waitlist Dashboard</div>
+            <div class="page-sub">Most recent signups from the landing page</div>
 
-            <div class=\"card\">
-                <div class=\"card-header\">
-                    <span class=\"card-title\">Waitlist Signups</span>
-                    <a href=\"/waitlist-dashboard\" class=\"refresh\">Refresh</a>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Waitlist Signups ({len(entries)})</span>
                 </div>
                 <table>
                     <thead>
@@ -552,6 +283,30 @@ def waitlist_dashboard():
     </html>
     """
     return html
+
+
+@app.route("/waitlist-export")
+@requires_auth
+def waitlist_export():
+    entries = get_waitlist_entries()
+    
+    si = io.StringIO()
+    cw = csv.writer(si)
+    # Write header
+    cw.writerow(["Name", "Contact", "Email", "Source", "Signed Up"])
+    
+    # Write data
+    for entry in entries:
+        cw.writerow(entry)
+        
+    output = si.getvalue()
+    si.close()
+    
+    return Response(
+        output,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=busboard_waitlist.csv"}
+    )
 
 
 if __name__ == "__main__":

@@ -1,651 +1,20 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BusBoard - WhatsApp bus arrival times for Lagos BRT</title>
-  <meta name="description" content="BusBoard turns WhatsApp messages into real-time Lagos BRT arrival estimates. No app, no accounts, just text." />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --ink: #0b1416;
-      --night: #0f1c1f;
-      --sand: #f7f1e6;
-      --paper: #ffffff;
-      --sun: #e85d04;
-      --teal: #0f766e;
-      --sky: #dff1f0;
-      --clay: #f3c6a7;
-      --muted: #5d6a6b;
-      --line: #1f2b2c;
-      --shadow: 0 18px 50px rgba(11, 20, 22, 0.12);
-      --radius-lg: 22px;
-      --radius-md: 14px;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: auto;
-    }
-
-    body {
-      font-family: "Space Grotesk", sans-serif;
-      color: var(--ink);
-      background: radial-gradient(1200px 600px at 10% 0%, #e5f2ef 0%, transparent 60%),
-                  radial-gradient(900px 500px at 90% 10%, #fde6d6 0%, transparent 58%),
-                  var(--sand);
-      line-height: 1.5;
-      overflow-x: clip;
-    }
-
-    .page {
-      position: relative;
-      overflow-x: clip;
-      overflow-y: visible;
-    }
-
-    .page::before,
-    .page::after {
-      content: "";
-      position: absolute;
-      width: 520px;
-      height: 520px;
-      border-radius: 50%;
-      filter: blur(0px);
-      z-index: 0;
-      opacity: 0.25;
-    }
-
-    .page::before {
-      top: -260px;
-      left: -220px;
-      background: radial-gradient(circle at 30% 30%, #9adbcf, transparent 70%);
-    }
-
-    .page::after {
-      bottom: -260px;
-      right: -240px;
-      background: radial-gradient(circle at 60% 40%, #f0b78e, transparent 70%);
-    }
-
-    .container {
-      width: min(1120px, 92vw);
-      margin: 0 auto;
-      position: relative;
-      z-index: 1;
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      padding: 28px 0 10px;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 20px;
-      letter-spacing: -0.4px;
-    }
-
-    .brand-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      background: var(--night);
-      color: var(--paper);
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 14px;
-      letter-spacing: 1px;
-    }
-
-    nav {
-      display: flex;
-      gap: 22px;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    nav a {
-      text-decoration: none;
-      color: inherit;
-      font-weight: 500;
-    }
-
-    nav a:hover {
-      color: var(--ink);
-    }
-
-    .cta-button,
-    .cta-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 14px 20px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 14px;
-      text-decoration: none;
-      border: 1px solid transparent;
-    }
-
-    .cta-button {
-      background: var(--sun);
-      color: var(--paper);
-      box-shadow: 0 14px 30px rgba(232, 93, 4, 0.2);
-    }
-
-    .cta-secondary {
-      background: var(--paper);
-      color: var(--ink);
-      border-color: #e3ded4;
-    }
-
-    .hero {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 24px;
-      align-items: center;
-      padding: 60px 0 90px;
-    }
-
-    .hero-copy {
-      grid-column: span 6;
-    }
-
-    .hero-title {
-      font-size: clamp(36px, 4vw, 54px);
-      line-height: 1.05;
-      letter-spacing: -1px;
-      margin-bottom: 18px;
-    }
-
-    .hero-title span {
-      color: var(--sun);
-    }
-
-    .hero-sub {
-      font-size: 18px;
-      color: var(--muted);
-      max-width: 500px;
-      margin-bottom: 26px;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 28px;
-    }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .meta-strip span {
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: #f0eadf;
-      border: 1px solid #e7dfd3;
-    }
-
-    .hero-visual {
-      grid-column: span 6;
-      position: relative;
-    }
-
-    .board {
-      background: var(--night);
-      color: #dff6ef;
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      box-shadow: var(--shadow);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .board-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 12px;
-      color: #b2c9c1;
-    }
-
-    .live-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #2dd4bf;
-      box-shadow: 0 0 0 6px rgba(45, 212, 191, 0.15);
-      animation: pulse 1.8s infinite;
-    }
-
-    .board-row {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr 0.6fr;
-      gap: 8px;
-      padding: 10px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 14px;
-    }
-
-    .board-row:last-child {
-      border-bottom: none;
-    }
-
-    .board-row strong {
-      color: #f3f7f4;
-      font-weight: 600;
-    }
-
-    .chat-stack {
-      display: grid;
-      gap: 10px;
-      margin-top: -40px;
-      margin-left: 40px;
-      position: relative;
-    }
-
-    .chat-bubble {
-      background: var(--paper);
-      border-radius: 16px;
-      padding: 12px 14px;
-      border: 1px solid #e4ded3;
-      box-shadow: 0 8px 20px rgba(11, 20, 22, 0.08);
-      font-size: 13px;
-    }
-
-    .chat-bubble strong {
-      color: var(--sun);
-    }
-
-    .map-card {
-      position: absolute;
-      right: -20px;
-      top: 20px;
-      background: var(--paper);
-      border-radius: 16px;
-      border: 1px solid #e4ded3;
-      padding: 14px;
-      width: 180px;
-      box-shadow: var(--shadow);
-    }
-
-    .map-title {
-      font-size: 12px;
-      font-family: "IBM Plex Mono", monospace;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    .map-line {
-      height: 6px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--teal), var(--sun));
-      position: relative;
-      overflow: hidden;
-    }
-
-    .map-line::after {
-      content: "";
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--paper);
-      border: 2px solid var(--sun);
-      position: absolute;
-      top: 50%;
-      left: 68%;
-      transform: translateY(-50%);
-    }
-
-    .section {
-      padding: 80px 0;
-    }
-
-    .section:last-of-type {
-      padding-bottom: 0;
-    }
-
-    .section-title {
-      font-size: 30px;
-      margin-bottom: 12px;
-      letter-spacing: -0.6px;
-    }
-
-    .section-sub {
-      color: var(--muted);
-      max-width: 640px;
-      margin-bottom: 32px;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-
-    .step-card {
-      background: var(--paper);
-      border-radius: var(--radius-md);
-      padding: 22px;
-      border: 1px solid #ebe3d8;
-      box-shadow: 0 10px 26px rgba(11, 20, 22, 0.06);
-    }
-
-    .step-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: #f1ede5;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 14px;
-    }
-
-    .step-title {
-      font-size: 18px;
-      margin-bottom: 8px;
-    }
-
-    .step-text {
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .split {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 24px;
-      align-items: center;
-    }
-
-    .split-text {
-      grid-column: span 6;
-    }
-
-    .split-cards {
-      grid-column: span 6;
-      display: grid;
-      gap: 14px;
-    }
-
-    .signal-card {
-      background: var(--night);
-      color: #f7fdfc;
-      border-radius: 16px;
-      padding: 18px 20px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 13px;
-    }
-
-    .signal-card strong {
-      font-size: 18px;
-      font-family: "Space Grotesk", sans-serif;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-top: 30px;
-    }
-
-    .stat {
-      background: var(--paper);
-      border-radius: 16px;
-      padding: 18px;
-      border: 1px solid #ebe3d8;
-    }
-
-    .stat-value {
-      font-size: 26px;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .stat-label {
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    .cta-panel {
-      background: linear-gradient(120deg, #0f1c1f 0%, #103a3a 50%, #0f1c1f 100%);
-      color: var(--paper);
-      padding: 48px;
-      border-radius: 24px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 24px;
-      align-items: center;
-      justify-content: space-between;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .cta-panel h3 {
-      font-size: 28px;
-      margin-bottom: 8px;
-    }
-
-    .cta-panel p {
-      color: #cde4dc;
-      max-width: 520px;
-    }
-
-    .waitlist-form {
-      display: grid;
-      grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.2fr) minmax(200px, 1.2fr) auto;
-      gap: 12px;
-      align-items: end;
-      min-width: min(520px, 100%);
-    }
-
-    .form-field {
-      display: grid;
-      gap: 6px;
-    }
-
-    .form-field label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: #cde4dc;
-      font-family: "IBM Plex Mono", monospace;
-    }
-
-    .form-field input {
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--paper);
-      padding: 12px 14px;
-      font-size: 14px;
-      font-family: "Space Grotesk", sans-serif;
-    }
-
-    .form-field input::placeholder {
-      color: #b9c8c2;
-    }
-
-    .form-field input:focus {
-      outline: none;
-      border-color: var(--sun);
-      box-shadow: 0 0 0 3px rgba(232, 93, 4, 0.2);
-    }
-
-    .form-note {
-      margin-top: 10px;
-      font-size: 12px;
-      color: #b7cfc5;
-    }
-
-    .form-status {
-      margin-top: 10px;
-      font-size: 13px;
-      color: #f7fdfc;
-    }
-
-    .form-status.is-success {
-      color: #9be3d0;
-    }
-
-    .form-status.is-error {
-      color: #f6b8a5;
-    }
-
-    .faq {
-      display: grid;
-      gap: 16px;
-    }
-
-    .faq-item {
-      background: var(--paper);
-      border-radius: 16px;
-      padding: 18px 20px;
-      border: 1px solid #ebe3d8;
-    }
-
-    .faq-item h4 {
-      font-size: 16px;
-      margin-bottom: 6px;
-    }
-
-    .faq-item p {
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    footer {
-      padding: 20px 0;
-      color: var(--muted);
-      font-size: 13px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      justify-content: space-between;
-      border-top: 1px solid #eadfd1;
-    }
-
-    .reveal {
-      opacity: 1;
-      transform: none;
-    }
-
-    .js .reveal {
-      opacity: 0;
-      transform: translateY(16px);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-
-    .js .reveal.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    @keyframes pulse {
-      0% {
-        transform: scale(1);
-        opacity: 1;
-      }
-      60% {
-        transform: scale(1.2);
-        opacity: 0.5;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (max-width: 960px) {
-      nav {
-        display: none;
-      }
-      .hero {
-        grid-template-columns: 1fr;
-      }
-      .hero-copy,
-      .hero-visual {
-        grid-column: auto;
-      }
-      .steps {
-        grid-template-columns: 1fr;
-      }
-      .split {
-        grid-template-columns: 1fr;
-      }
-      .split-text,
-      .split-cards {
-        grid-column: auto;
-      }
-      .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .map-card {
-        position: static;
-        margin-top: 16px;
-        width: 100%;
-      }
-
-      .waitlist-form {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 640px) {
-      header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .chat-stack {
-        margin-left: 0;
-      }
-      .cta-panel {
-        padding: 32px;
-      }
-      .stats-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      .live-dot,
-      .js .reveal {
-        animation: none;
-        transition: none;
-      }
-    }
-  </style>
+  <meta name="description"
+    content="BusBoard turns WhatsApp messages into real-time Lagos BRT arrival estimates. No app, no accounts, just text." />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
 </head>
+
 <body>
   <div class="page">
     <div class="container">
@@ -660,13 +29,14 @@
           <a href="#routes">Routes</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <a class="cta-secondary" href="#start">Start on WhatsApp</a>
+        <a class="cta-secondary" href="#start">Join waitlist</a>
       </header>
 
       <section class="hero">
         <div class="hero-copy reveal" data-delay="0s">
-          <h1 class="hero-title">Know when the next Lagos BRT arrives <span>from WhatsApp</span>.</h1>
-          <p class="hero-sub">BusBoard turns rider messages into live arrival estimates. No app. No accounts. Just text when you board, and everyone else gets the ETA.</p>
+          <h1 class="hero-title">Know when the next BRT arrives <span>on WhatsApp</span>.</h1>
+          <p class="hero-sub">BusBoard turns rider messages into live arrival estimates. No app. No accounts. Just text
+            when you board, and everyone else gets the ETA.</p>
           <div class="hero-actions">
             <a class="cta-button" href="#start">Get early access</a>
             <a class="cta-secondary" href="#how">See the flow</a>
@@ -684,9 +54,21 @@
               <span>Lagos BRT - Live feed</span>
               <span class="live-dot" aria-hidden="true"></span>
             </div>
-            <div class="board-row"><strong>Ojota - CMS</strong><span>6 min</span><span>Boarded at Ketu</span></div>
-            <div class="board-row"><strong>Mile 12 - Ikorodu</strong><span>11 min</span><span>Boarded at Ojota</span></div>
-            <div class="board-row"><strong>Yaba - Ikeja</strong><span>4 min</span><span>Boarded at Mushin</span></div>
+            <div class="board-row">
+              <strong>Ojota - CMS</strong>
+              <div class="slot-wrapper"><div class="slot-reel"><span>6 min</span><span>5 min</span><span>6 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-2"><span>Boarded at Ketu</span><span>Passing Ojota</span><span>Boarded at Ketu</span></div></div>
+            </div>
+            <div class="board-row">
+              <strong>Mile 12 - Ikorodu</strong>
+              <div class="slot-wrapper"><div class="slot-reel delay-1"><span>11 min</span><span>10 min</span><span>11 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-3"><span>Boarded at Ojota</span><span>Approaching Mile 12</span><span>Boarded at Ojota</span></div></div>
+            </div>
+            <div class="board-row">
+              <strong>Yaba - Ikeja</strong>
+              <div class="slot-wrapper"><div class="slot-reel delay-2"><span>4 min</span><span>3 min</span><span>4 min</span></div></div>
+              <div class="slot-wrapper"><div class="slot-reel delay-1"><span>Boarded at Mushin</span><span>Arriving Yaba</span><span>Boarded at Mushin</span></div></div>
+            </div>
           </div>
 
           <div class="chat-stack">
@@ -694,9 +76,15 @@
             <div class="chat-bubble">BusBoard: Next bus to Ikorodu is 12 minutes away from Ojota.</div>
           </div>
 
-          <div class="map-card">
-            <div class="map-title">Route pulse</div>
-            <div class="map-line"></div>
+          <div class="community-card">
+            <div class="avatar-stack">
+              <div class="avatar" style="background: #e6f2ff; color: #0e60e2;">OO</div>
+              <div class="avatar" style="background: #fdf3c7; color: #d97706;">KA</div>
+              <div class="avatar" style="background: #dcfce7; color: #166534;">JD</div>
+            </div>
+            <div class="community-text">
+              <strong>+1.2k riders</strong><br>active today
+            </div>
           </div>
         </div>
       </section>
@@ -704,7 +92,8 @@
       <section class="section" id="how">
         <div class="reveal" data-delay="0s">
           <h2 class="section-title">How BusBoard works</h2>
-          <p class="section-sub">Every rider becomes a signal. The system stays light, fast, and accurate by relying on real people already on the bus.</p>
+          <p class="section-sub">Every rider becomes a signal. The system stays light, fast, and accurate by relying on
+            real people already on the bus.</p>
         </div>
         <div class="steps">
           <div class="step-card reveal" data-delay="0.05s">
@@ -739,7 +128,8 @@
               </svg>
             </div>
             <div class="step-title">Live arrival estimates</div>
-            <div class="step-text">Reports stay fresh for 15 minutes, so every response reflects what is happening now.</div>
+            <div class="step-text">Reports stay fresh for 15 minutes, so every response reflects what is happening now.
+            </div>
           </div>
         </div>
       </section>
@@ -748,7 +138,8 @@
         <div class="split">
           <div class="split-text reveal" data-delay="0s">
             <h2 class="section-title">Built for a city that moves fast and waits longer</h2>
-            <p class="section-sub">Lagos BRT riders have no departure boards and no real-time data. BusBoard fixes that by turning the crowd into the sensor network.</p>
+            <p class="section-sub">Lagos BRT riders have no departure boards and no real-time data. BusBoard fixes that
+              by turning the crowd into the sensor network.</p>
             <div class="stats-grid">
               <div class="stat">
                 <div class="stat-value">0</div>
@@ -774,13 +165,10 @@
               <strong>Real time signals</strong>
             </div>
             <div class="signal-card">
-              <span>OpenRouteService fallback</span>
+              <span>OpenRouteService</span>
               <strong>Reliable estimates</strong>
             </div>
-            <div class="signal-card">
-              <span>Admin dashboard</span>
-              <strong>Live route health</strong>
-            </div>
+
           </div>
         </div>
       </section>
@@ -788,7 +176,8 @@
       <section class="section" id="routes">
         <div class="reveal" data-delay="0s">
           <h2 class="section-title">Covered routes today</h2>
-          <p class="section-sub">BusBoard launches with the busiest Lagos BRT corridors, with two-way routing baked in.</p>
+          <p class="section-sub">BusBoard launches with the busiest Lagos BRT corridors, with two-way routing baked in.
+          </p>
         </div>
         <div class="steps">
           <div class="step-card reveal" data-delay="0.05s">
@@ -821,7 +210,8 @@
             </div>
             <div class="form-field">
               <label for="waitlist-contact">WhatsApp number</label>
-              <input id="waitlist-contact" name="contact" type="tel" placeholder="+234 812 000 0000" autocomplete="tel" required />
+              <input id="waitlist-contact" name="contact" type="tel" placeholder="+234 812 000 0000" autocomplete="tel"
+                required />
             </div>
             <div class="form-field">
               <label for="waitlist-email">Email</label>
@@ -840,91 +230,96 @@
         </div>
         <div class="faq">
           <div class="faq-item reveal" data-delay="0.05s">
-            <h4>Do I need an app?</h4>
-            <p>No. BusBoard lives entirely inside WhatsApp. If you can text, you can use it.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>Do I need an app?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>No. BusBoard lives entirely inside WhatsApp. If you can text, you can use it.</p>
+            </div>
           </div>
           <div class="faq-item reveal" data-delay="0.1s">
-            <h4>How accurate are the ETAs?</h4>
-            <p>ETAs are based on the freshest rider reports and a routing estimate. Accuracy improves as more people report.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>How accurate are the ETAs?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>ETAs are based on the freshest rider reports and a routing estimate. Accuracy improves as more people
+                report.</p>
+            </div>
           </div>
           <div class="faq-item reveal" data-delay="0.15s">
-            <h4>What happens if no one reports?</h4>
-            <p>BusBoard will tell you there are no fresh reports and prompt a rider to board and report.</p>
+            <button class="faq-trigger" aria-expanded="false">
+              <span>What happens if no one reports?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body">
+              <p>BusBoard will tell you there are no fresh reports and prompt a rider to board and report.</p>
+            </div>
           </div>
         </div>
       </section>
 
-      <footer>
-        <div>BusBoard - WhatsApp arrival estimates for Lagos BRT.</div>
-        <div>Built in Lagos. Powered by commuters.</div>
-      </footer>
     </div>
   </div>
 
-  <script>
-    if (window.location.hash) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    document.documentElement.classList.add("js");
-    const revealItems = document.querySelectorAll(".reveal");
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-        }
-      });
-    }, { threshold: 0.2 });
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-grid">
 
-    revealItems.forEach((item) => {
-      const delay = item.getAttribute("data-delay");
-      if (delay) {
-        item.style.transitionDelay = delay;
-      }
-      observer.observe(item);
-    });
+          <div class="footer-brand">
+            <div class="footer-logo">
+              <span class="badge">BB</span>
+              BusBoard
+            </div>
+            <p>Live bus arrival estimates for Lagos BRT commuters. Powered by riders already on the bus.</p>
+            <div class="footer-social">
+              <a class="social-btn" href="#" aria-label="Twitter">𝕏</a>
+              <a class="social-btn" href="#" aria-label="LinkedIn">in</a>
+              <a class="social-btn" href="https://wa.me/15556619965" aria-label="WhatsApp">💬</a>
+            </div>
+          </div>
 
-    const waitlistForm = document.getElementById("waitlist-form");
-    const waitlistStatus = document.getElementById("waitlist-status");
-    if (waitlistForm && waitlistStatus) {
-      waitlistForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
+          <div>
+            <div class="footer-col-title">Product</div>
+            <div class="footer-links">
+              <a class="footer-link" href="#how">How it works</a>
+              <a class="footer-link" href="#routes">Routes</a>
+              <a class="footer-link" href="#start">Get access</a>
+            </div>
+          </div>
 
-        const submitButton = waitlistForm.querySelector("button[type='submit']");
-        if (submitButton) {
-          submitButton.disabled = true;
-          submitButton.textContent = "Submitting...";
-        }
+          <div>
+            <div class="footer-col-title">Developers</div>
+            <div class="footer-links">
+              <a class="footer-link" href="#">API docs</a>
+              <a class="footer-link" href="https://github.com/x15o3i/BusBoard" target="_blank">GitHub</a>
+              <a class="footer-link" href="#">Changelog</a>
+            </div>
+          </div>
 
-        waitlistStatus.classList.remove("is-success", "is-error");
-        waitlistStatus.textContent = "Submitting your request...";
+          <div>
+            <div class="footer-col-title">Company</div>
+            <div class="footer-links">
+              <a class="footer-link" href="#">About</a>
+              <a class="footer-link" href="#start">Contact</a>
+              <a class="footer-link" href="#">Privacy</a>
+              <a class="footer-link" href="#">Terms</a>
+            </div>
+          </div>
 
-        try {
-          const response = await fetch(waitlistForm.action, {
-            method: "POST",
-            body: new FormData(waitlistForm),
-            headers: { "Accept": "application/json" }
-          });
+        </div>
+      </div>
 
-          const data = await response.json().catch(() => ({}));
-          if (response.ok && data.ok) {
-            waitlistStatus.textContent = "Thanks! We will text you when BusBoard opens.";
-            waitlistStatus.classList.add("is-success");
-            waitlistForm.reset();
-          } else {
-            waitlistStatus.textContent = data.error || "Unable to submit. Please try again.";
-            waitlistStatus.classList.add("is-error");
-          }
-        } catch (error) {
-          waitlistStatus.textContent = "Network error. Please try again in a moment.";
-          waitlistStatus.classList.add("is-error");
-        } finally {
-          if (submitButton) {
-            submitButton.disabled = false;
-            submitButton.textContent = "Join waitlist";
-          }
-        }
-      });
-    }
-  </script>
+      <div class="footer-bottom">
+        <div class="footer-copy">2026 BusBoard. Built in Lagos, Built for Lagos.</div>
+        <div class="footer-tagline">Know before you go.</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
 </body>
+
 </html>
