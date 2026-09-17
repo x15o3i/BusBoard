@@ -112,6 +112,40 @@ def waitlist():
     return jsonify({"ok": True}), 200
 
 
+@app.route("/api/dashboard-data")
+@requires_auth
+def dashboard_data():
+    reports = get_all_reports()
+    stats = get_stats()
+
+    reports_data = []
+    for r in reports:
+        sender, from_stop, to_stop, route, travel_minutes, timestamp = r
+        masked = sender[:4] + "****" + sender[-2:] if len(sender) >= 6 else "****"
+        travel = f"{travel_minutes} mins" if travel_minutes else "—"
+        reports_data.append({
+            "sender": masked,
+            "from_stop": from_stop,
+            "to_stop": to_stop,
+            "route": route,
+            "travel": travel,
+            "timestamp": str(timestamp)
+        })
+
+    unique_routes = sorted(list(set(r[3] for r in reports)))
+
+    return jsonify({
+        "stats": {
+            "total_reports": stats['total_reports'],
+            "last_hour": stats['last_hour'],
+            "unique_users": stats['unique_users'],
+            "busiest_route": stats['busiest_route']
+        },
+        "reports": reports_data,
+        "unique_routes": unique_routes
+    })
+
+
 @app.route("/dashboard")
 @requires_auth
 def dashboard():
@@ -124,7 +158,7 @@ def dashboard():
     rows = ""
     for r in reports:
         sender, from_stop, to_stop, route, travel_minutes, timestamp = r
-        masked = sender[:4] + "****" + sender[-2:]
+        masked = sender[:4] + "****" + sender[-2:] if len(sender) >= 6 else "****"
         travel = f"{travel_minutes} mins" if travel_minutes else "—"
         rows += f"""
         <tr data-route="{route}">
@@ -174,6 +208,21 @@ def dashboard():
                 color: #64748b;
             }}
             tr[data-route].hidden {{ display: none; }}
+            .sync-pulse {{
+                display: inline-block;
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: #10b981;
+                margin-right: 5px;
+                box-shadow: 0 0 8px #10b981;
+                animation: pulse-ring 2s infinite;
+            }}
+            @keyframes pulse-ring {{
+                0% {{ opacity: 1; transform: scale(1); }}
+                50% {{ opacity: 0.4; transform: scale(1.2); }}
+                100% {{ opacity: 1; transform: scale(1); }}
+            }}
         </style>
     </head>
     <body>
@@ -184,31 +233,31 @@ def dashboard():
             </a>
             <div class="header-nav">
                 <a class="btn" href="/waitlist-dashboard">Waitlist</a>
-                <a class="btn" href="/dashboard">↻ Refresh</a>
+                <button class="btn" onclick="fetchDashboardData()">↻ Sync</button>
                 <span class="live-badge"><span class="dot"></span> Live</span>
             </div>
         </header>
 
         <main>
             <div class="page-title">Admin Dashboard</div>
-            <div class="page-sub">Real-time bus activity across all routes · auto-refreshes every 30 s</div>
+            <div class="page-sub">Real-time bus activity across all routes · <span class="sync-pulse"></span><span id="sync-status">Auto-updating live data</span></div>
 
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="stat-label">Total Reports</div>
-                    <div class="stat-value">{stats['total_reports']}</div>
+                    <div class="stat-value" id="stat-total">{stats['total_reports']}</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">Last Hour</div>
-                    <div class="stat-value accent">{stats['last_hour']}</div>
+                    <div class="stat-value accent" id="stat-last-hour">{stats['last_hour']}</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">Unique Users</div>
-                    <div class="stat-value">{stats['unique_users']}</div>
+                    <div class="stat-value" id="stat-unique">{stats['unique_users']}</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">Busiest Route</div>
-                    <div class="stat-value" style="font-size:20px;letter-spacing:-0.5px">{stats['busiest_route']}</div>
+                    <div class="stat-value" id="stat-busiest" style="font-size:20px;letter-spacing:-0.5px">{stats['busiest_route']}</div>
                 </div>
             </div>
 
@@ -245,8 +294,8 @@ def dashboard():
 
             function applyFilter() {{
                 const select = document.getElementById('route-filter');
-                const chosen = select.value;
-                localStorage.setItem(STORAGE_KEY, chosen);
+                const chosen = select ? select.value : '';
+                if (select) localStorage.setItem(STORAGE_KEY, chosen);
 
                 const rows = document.querySelectorAll('#reports-body tr[data-route]');
                 let visible = 0;
@@ -257,10 +306,12 @@ def dashboard():
                 }});
 
                 const counter = document.getElementById('filter-count');
-                counter.textContent = chosen ? `${{visible}} row${{visible !== 1 ? 's' : ''}}` : '';
+                if (counter) {{
+                    counter.textContent = chosen ? `${{visible}} row${{visible !== 1 ? 's' : ''}}` : '';
+                }}
             }}
 
-            // Restore filter from localStorage on every load (survives auto-refresh)
+            // Restore filter from localStorage on load
             (function () {{
                 const saved = localStorage.getItem(STORAGE_KEY) || '';
                 const select = document.getElementById('route-filter');
@@ -270,8 +321,68 @@ def dashboard():
                 }}
             }})();
 
-            // Auto-refresh every 30 s
-            setTimeout(() => location.reload(), 30000);
+            // Background AJAX polling function (updates stats & table without full page refresh)
+            async function fetchDashboardData() {{
+                try {{
+                    const res = await fetch('/api/dashboard-data', {{ headers: {{ 'Accept': 'application/json' }} }});
+                    if (!res.ok) return;
+                    const data = await res.json();
+
+                    // Update stat cards dynamically
+                    document.getElementById('stat-total').textContent = data.stats.total_reports;
+                    document.getElementById('stat-last-hour').textContent = data.stats.last_hour;
+                    document.getElementById('stat-unique').textContent = data.stats.unique_users;
+                    document.getElementById('stat-busiest').textContent = data.stats.busiest_route;
+
+                    // Update filter dropdown options if routes changed
+                    const select = document.getElementById('route-filter');
+                    const currentSelection = select ? select.value : '';
+                    let routeOptionsHtml = '<option value="">All routes</option>';
+                    data.unique_routes.forEach(r => {{
+                        routeOptionsHtml += `<option value="${{r}}">${{r}}</option>`;
+                    }});
+                    if (select && select.innerHTML !== routeOptionsHtml) {{
+                        select.innerHTML = routeOptionsHtml;
+                        select.value = currentSelection;
+                    }}
+
+                    // Rebuild table rows seamlessly
+                    const body = document.getElementById('reports-body');
+                    if (data.reports.length === 0) {{
+                        body.innerHTML = '<tr><td colspan="6" class="empty">No reports yet</td></tr>';
+                    }} else {{
+                        let rowsHtml = '';
+                        data.reports.forEach(r => {{
+                            rowsHtml += `
+                            <tr data-route="${{r.route}}">
+                                <td>${{r.sender}}</td>
+                                <td>${{r.from_stop}}</td>
+                                <td>${{r.to_stop}}</td>
+                                <td><span class="tag">${{r.route}}</span></td>
+                                <td>${{r.travel}}</td>
+                                <td class="muted">${{r.timestamp}}</td>
+                            </tr>
+                            `;
+                        }});
+                        body.innerHTML = rowsHtml;
+                    }}
+
+                    // Re-apply filter preference to newly rendered rows
+                    applyFilter();
+
+                    // Update last sync time indicator
+                    const now = new Date();
+                    const timeStr = now.toLocaleTimeString();
+                    const statusEl = document.getElementById('sync-status');
+                    if (statusEl) statusEl.textContent = `Auto-updated ${{timeStr}}`;
+
+                }} catch (err) {{
+                    console.warn('Dashboard live sync error:', err);
+                }}
+            }}
+
+            // Poll for live updates every 5 seconds (smooth background update without page reload)
+            setInterval(fetchDashboardData, 5000);
         </script>
     </body>
     </html>
