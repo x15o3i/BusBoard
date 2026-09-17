@@ -3,8 +3,22 @@
 import requests
 import sqlite3
 import config
-from database import log_report, get_recent_reports, get_stop_minutes, get_stop_order, get_next_stop
-from datetime import datetime
+from database import log_report, get_recent_reports, get_stop_minutes, get_stop_order, get_next_stop, is_new_user
+from datetime import datetime, timezone, timedelta
+
+# ---------------------------------------------------------------------------
+# Fare configuration (hardcoded per PRD — no external API)
+# ---------------------------------------------------------------------------
+FARE_BASE = 100          # ₦ — minimum fare for any journey
+FARE_PER_STOP = 50       # ₦ — added for each additional stop beyond the first
+
+# ---------------------------------------------------------------------------
+# Peak hour windows (WAT = UTC+1, 24-hour format)
+# ---------------------------------------------------------------------------
+PEAK_MORNING_START = (6, 30)   # 06:30
+PEAK_MORNING_END   = (9,  0)   # 09:00
+PEAK_EVENING_START = (16, 30)  # 16:30
+PEAK_EVENING_END   = (19, 30)  # 19:30
 
 STOP_COORDINATES = {
     "Ikeja":            (3.3360, 6.5956),
@@ -48,6 +62,21 @@ def parse_message(data):
         return sender, text
     except (KeyError, IndexError):
         return None, None
+
+
+def is_peak_hour():
+    """Return True if the current WAT time falls within a weekday peak window."""
+    wat = datetime.now(timezone(timedelta(hours=1)))
+    if wat.weekday() >= 5:   # Saturday=5, Sunday=6
+        return False
+    h, m = wat.hour, wat.minute
+    in_morning = (
+        (h, m) >= PEAK_MORNING_START and (h, m) < PEAK_MORNING_END
+    )
+    in_evening = (
+        (h, m) >= PEAK_EVENING_START and (h, m) < PEAK_EVENING_END
+    )
+    return in_morning or in_evening
 
 
 def get_realtime_travel(from_stop, to_stop):
@@ -115,6 +144,43 @@ def suggest_stop(input_stop):
 
     scored.sort(key=lambda x: x[0])
     return [s[1] for s in scored[:3]]
+
+
+def handle_fare(parts):
+    """Return a naira fare estimate for a stop pair."""
+    if len(parts) < 3:
+        return (
+            "To check a fare send: fare [your stop] [destination]\n"
+            "Example: fare ikeja ikorodu"
+        )
+
+    from_stop = parts[1].title()
+    to_stop   = " ".join(parts[2:]).title()
+
+    route = resolve_route(from_stop, to_stop)
+    if route is None:
+        suggestions = suggest_stop(from_stop)
+        if suggestions:
+            options = ", ".join(suggestions)
+            return f"We don't recognise '{from_stop}'. Did you mean: {options}?"
+        return f"We don't recognise that route. Text 'routes' to see all available stops."
+
+    from_order = get_stop_order(from_stop, route)
+    to_order   = get_stop_order(to_stop, route)
+
+    if from_order is None or to_order is None:
+        return "Unable to calculate fare for that route."
+
+    stops_travelled = abs(to_order - from_order)
+    fare = FARE_BASE + (stops_travelled * FARE_PER_STOP)
+
+    return (
+        f"🎟️ Estimated fare: {from_stop} → {to_stop}\n"
+        f"   Route: {route}\n"
+        f"   Stops: {stops_travelled + 1}\n"
+        f"   Fare:  ₦{fare:,}\n"
+        f"\n(Estimate only — actual fare may vary)"
+    )
 
 
 def handle_board(sender, parts):
@@ -188,17 +254,29 @@ def handle_query(sender, parts):
     candidates.sort(key=lambda x: x[0])
     closest_minutes, closest_stop = candidates[0]
 
+    peak_warning = (
+        "\n\n⚠️ Peak hours — expect delays. ETAs may be longer than shown."
+        if is_peak_hour() else ""
+    )
+
     if len(candidates) > 1:
         second_minutes = candidates[1][0]
         if closest_minutes == 0:
-            return (f"🚌 A bus is arriving at {from_stop} now (boarded at {closest_stop}).\n"
-                    f"Another bus is {second_minutes} minute(s) behind.")
-        return (f"🚌 Next bus to {to_stop}: ~{closest_minutes} minute(s) away from {from_stop} (boarded at {closest_stop}).\n"
-                f"Another bus is {second_minutes} minute(s) away.")
+            return (
+                f"🚌 A bus is arriving at {from_stop} now (boarded at {closest_stop}).\n"
+                f"Another bus is {second_minutes} minute(s) behind."
+                f"{peak_warning}"
+            )
+        return (
+            f"🚌 Next bus to {to_stop}: ~{closest_minutes} minute(s) away from {from_stop} "
+            f"(boarded at {closest_stop}).\n"
+            f"Another bus is {second_minutes} minute(s) away."
+            f"{peak_warning}"
+        )
     else:
         if closest_minutes == 0:
-            return f"🚌 A bus is arriving at {from_stop} now."
-        return f"🚌 Next bus to {to_stop}: ~{closest_minutes} minute(s) away from {from_stop}."
+            return f"🚌 A bus is arriving at {from_stop} now.{peak_warning}"
+        return f"🚌 Next bus to {to_stop}: ~{closest_minutes} minute(s) away from {from_stop}.{peak_warning}"
 
 
 def handle_routes():
@@ -231,8 +309,18 @@ def process_message(sender, text):
     if not parts:
         return get_help()
 
+    onboarding = ""
+    if parts[0] == "boarded" and is_new_user(sender):
+        onboarding = (
+            "👋 Welcome to BusBoard! You're reporting a bus for the first time.\n"
+            "Every report helps riders behind you know when to expect their bus.\n\n"
+        )
+
     if parts[0] == "boarded":
-        return handle_board(sender, parts)
+        reply = handle_board(sender, parts)
+        return onboarding + reply
+    elif parts[0] == "fare":
+        return handle_fare(parts)
     elif parts[0] == "routes":
         return handle_routes()
     elif parts[0] == "help":
@@ -253,6 +341,8 @@ def get_help():
         "   [your stop] [destination]\n"
         "   Example: ojota ikorodu\n"
         "   Example: ketu ikeja\n\n"
-        "3. routes - see all routes and stops\n\n"
-        "4. help - show this message"
+        "3. fare [stop] [destination] - get a fare estimate\n"
+        "   Example: fare ikeja ikorodu\n\n"
+        "4. routes - see all routes and stops\n\n"
+        "5. help - show this message"
     )

@@ -118,13 +118,16 @@ def dashboard():
     reports = get_all_reports()
     stats = get_stats()
 
+    # Collect unique routes for the filter dropdown
+    unique_routes = sorted(set(r[3] for r in reports))
+
     rows = ""
     for r in reports:
         sender, from_stop, to_stop, route, travel_minutes, timestamp = r
         masked = sender[:4] + "****" + sender[-2:]
         travel = f"{travel_minutes} mins" if travel_minutes else "—"
         rows += f"""
-        <tr>
+        <tr data-route="{route}">
             <td>{masked}</td>
             <td>{from_stop}</td>
             <td>{to_stop}</td>
@@ -133,6 +136,10 @@ def dashboard():
             <td class="muted">{timestamp}</td>
         </tr>
         """
+
+    route_options = '<option value="">All routes</option>'
+    for r in unique_routes:
+        route_options += f'<option value="{r}">{r}</option>'
 
     html = f"""
     <!DOCTYPE html>
@@ -143,6 +150,31 @@ def dashboard():
         <title>BusBoard — Admin Dashboard</title>
         <link rel="stylesheet" href="/dashboard.css">
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+        <style>
+            .filter-bar {{
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }}
+            .filter-bar select {{
+                background: #0d1b2a;
+                color: #e2e8f0;
+                border: 1px solid #1e3a5f;
+                border-radius: 6px;
+                padding: 6px 12px;
+                font-size: 13px;
+                cursor: pointer;
+                outline: none;
+            }}
+            .filter-bar select:focus {{
+                border-color: #3b82f6;
+            }}
+            .filter-count {{
+                font-size: 12px;
+                color: #64748b;
+            }}
+            tr[data-route].hidden {{ display: none; }}
+        </style>
     </head>
     <body>
         <header>
@@ -183,8 +215,14 @@ def dashboard():
             <div class="card">
                 <div class="card-header">
                     <span class="card-title">Recent Reports</span>
+                    <div class="filter-bar">
+                        <select id="route-filter" aria-label="Filter by route" onchange="applyFilter()">
+                            {route_options}
+                        </select>
+                        <span class="filter-count" id="filter-count"></span>
+                    </div>
                 </div>
-                <table>
+                <table id="reports-table">
                     <thead>
                         <tr>
                             <th>User</th>
@@ -195,23 +233,54 @@ def dashboard():
                             <th>Timestamp</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="reports-body">
                         {'<tr><td colspan="6" class="empty">No reports yet</td></tr>' if not reports else rows}
                     </tbody>
                 </table>
             </div>
         </main>
 
-        <script>setTimeout(() => location.reload(), 30000);</script>
+        <script>
+            const STORAGE_KEY = 'busboard_route_filter';
+
+            function applyFilter() {{
+                const select = document.getElementById('route-filter');
+                const chosen = select.value;
+                localStorage.setItem(STORAGE_KEY, chosen);
+
+                const rows = document.querySelectorAll('#reports-body tr[data-route]');
+                let visible = 0;
+                rows.forEach(row => {{
+                    const match = !chosen || row.dataset.route === chosen;
+                    row.classList.toggle('hidden', !match);
+                    if (match) visible++;
+                }});
+
+                const counter = document.getElementById('filter-count');
+                counter.textContent = chosen ? `${{visible}} row${{visible !== 1 ? 's' : ''}}` : '';
+            }}
+
+            // Restore filter from localStorage on every load (survives auto-refresh)
+            (function () {{
+                const saved = localStorage.getItem(STORAGE_KEY) || '';
+                const select = document.getElementById('route-filter');
+                if (select) {{
+                    select.value = saved;
+                    applyFilter();
+                }}
+            }})();
+
+            // Auto-refresh every 30 s
+            setTimeout(() => location.reload(), 30000);
+        </script>
     </body>
     </html>
     """
     return html
 
 
-
-
 @app.route("/waitlist-dashboard")
+
 @requires_auth
 def waitlist_dashboard():
     entries = get_waitlist_entries()

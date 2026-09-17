@@ -128,15 +128,18 @@ def update_routes() -> None:
     # Write to database in a single fast transaction
     print("\nSaving updated routes to database...")
     try:
-        conn = sqlite3.connect("busboard.db")
+        import database
+        conn, is_pg = database.get_connection()
         cursor = conn.cursor()
         
         for route_name in routes_to_delete:
-            cursor.execute("DELETE FROM routes WHERE route = ?", (route_name,))
+            database._execute(cursor, "DELETE FROM routes WHERE route = ?", (route_name,), is_pg=is_pg)
             
-        cursor.executemany(
+        database._executemany(
+            cursor,
             "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
-            new_route_data
+            new_route_data,
+            is_pg=is_pg
         )
         conn.commit()
         print("Database updated successfully.")
