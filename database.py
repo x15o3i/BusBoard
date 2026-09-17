@@ -30,8 +30,13 @@ def get_connection():
                 qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
                 db_url_str = urlunparse(parsed._replace(query="&".join(qs)))
 
-            conn = psycopg2.connect(db_url_str)
-            return conn, True
+            try:
+                conn = psycopg2.connect(db_url_str, connect_timeout=5)
+                return conn, True
+            except Exception as e:
+                print(f"Warning: PostgreSQL connection failed ({e}). Falling back to SQLite.")
+                conn = sqlite3.connect("busboard.db")
+                return conn, False
 
     conn = sqlite3.connect("busboard.db")
     return conn, False
