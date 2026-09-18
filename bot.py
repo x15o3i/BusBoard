@@ -325,6 +325,20 @@ def process_message(sender, text):
         return handle_routes()
     elif parts[0] == "help":
         return get_help()
+    elif text.strip().lower() in ("delete my data", "delete data", "delete"):
+        from database import delete_user_data
+        deleted = delete_user_data(sender)
+        if deleted > 0:
+            return (
+                f"✅ Done! We've deleted {deleted} report(s) linked to your number.\n\n"
+                "Your data has been permanently removed from BusBoard's database.\n"
+                "You can continue using BusBoard at any time."
+            )
+        else:
+            return (
+                "ℹ️ No data found for your number — nothing to delete.\n\n"
+                "If you believe this is an error, please try again or contact us."
+            )
     else:
         return handle_query(sender, parts)
 
@@ -344,5 +358,6 @@ def get_help():
         "3. fare [stop] [destination] - get a fare estimate\n"
         "   Example: fare ikeja ikorodu\n\n"
         "4. routes - see all routes and stops\n\n"
-        "5. help - show this message"
+        "5. help - show this message\n\n"
+        "6. delete my data - permanently delete all your reports"
     )

@@ -418,3 +418,19 @@ def is_new_user(sender):
     result = cursor.fetchone()
     conn.close()
     return result is None
+
+
+def delete_user_data(sender):
+    """Delete all reports submitted by this sender. Returns the number of rows deleted."""
+    conn, is_pg = get_connection()
+    cursor = conn.cursor()
+    _execute(
+        cursor,
+        "DELETE FROM reports WHERE sender = ?",
+        (sender,),
+        is_pg=is_pg
+    )
+    deleted = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
