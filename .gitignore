@@ -26,3 +26,5 @@ config.py
 # OS Files
 .DS_Store
 Thumbs.db
+package-lock.json
+bun.lock
