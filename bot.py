@@ -305,13 +305,13 @@ def handle_routes():
 def get_new_user_welcome():
     return (
         "👋 Welcome to BusBoard! 🚌\n"
-        "BusBoard is your crowd-sourced real-time Lagos bus assistant.\n\n"
-        "Here's what you can do:\n"
-        "📍 Check next bus: text [your stop] [destination] (e.g. ojota ikorodu)\n"
-        "🚌 Boarded a bus: text boarded [your stop] [destination]\n"
-        "🎟️ Check fare: text fare [your stop] [destination]\n"
-        "🗺️ See routes: text routes\n"
-        "❓ Need help: text help\n\n"
+        "Your crowd-sourced Lagos bus tracker. When you board, you report; when you wait, you track!\n\n"
+        "Quick Commands:\n"
+        "📍 Next bus: [stop] [destination] (e.g. ojota ikorodu)\n"
+        "🚌 Boarded: boarded [stop] [destination]\n"
+        "🎟️ Fare check: fare [stop] [destination]\n"
+        "🗺️ Routes: routes\n"
+        "❓ Help: help\n\n"
         "─────────────────────\n\n"
     )
 
@@ -333,13 +333,14 @@ def process_message(sender, text):
     # If first time user sent a generic greeting or help:
     if is_first_time and is_greeting:
         return (
-            "👋 Welcome to BusBoard! 🚌\n"
-            "BusBoard is your crowd-sourced real-time Lagos bus assistant on WhatsApp.\n\n"
-            "Here's how to use it:\n\n"
+            "👋 Welcome to BusBoard! 🚌\n\n"
+            "BusBoard is a crowd-sourced bus tracker for Lagos. When riders text when they board a bus, "
+            "it calculates live arrival times (ETAs) and fares for everyone along that route!\n\n"
+            "📖 How to use:\n\n"
             "1. Check next bus:\n"
             "   [your stop] [destination]\n"
             "   Example: ojota ikorodu\n\n"
-            "2. Report a bus you've boarded:\n"
+            "2. Report a bus you've boarded (helps others!):\n"
             "   boarded [your stop] [destination]\n"
             "   Example: boarded ikeja ikorodu\n\n"
             "3. Check fare estimates:\n"
@@ -349,7 +350,7 @@ def process_message(sender, text):
             "   routes\n\n"
             "5. Show help menu:\n"
             "   help\n\n"
-            "Give it a try now! Send your stop and destination to find the next bus."
+            "Give it a try! Send your stop and destination to find the next bus."
         )
 
     # Process standard commands / queries
@@ -387,19 +388,23 @@ def process_message(sender, text):
 
 def get_help():
     return (
-        "Welcome to BusBoard 🚌\n\n"
-        "Commands:\n"
-        "1. Report a bus:\n"
-        "   boarded [your stop] [destination]\n"
-        "   Example: boarded ikeja ikorodu\n"
-        "   Example: boarded ikorodu ikeja\n\n"
-        "2. Check next bus:\n"
+        "🚌 What is BusBoard?\n"
+        "BusBoard is a crowd-sourced bus tracker for Lagos. When commuters report when they board a bus, "
+        "BusBoard calculates real-time arrival estimates (ETAs) and fares for everyone along that route!\n\n"
+        "📖 Commands:\n"
+        "1. Check next bus:\n"
         "   [your stop] [destination]\n"
-        "   Example: ojota ikorodu\n"
-        "   Example: ketu ikeja\n\n"
-        "3. fare [stop] [destination] - get a fare estimate\n"
+        "   Example: ojota ikorodu\n\n"
+        "2. Report a bus you've boarded:\n"
+        "   boarded [your stop] [destination]\n"
+        "   Example: boarded ikeja ikorodu\n\n"
+        "3. Check fare estimates:\n"
+        "   fare [stop] [destination]\n"
         "   Example: fare ikeja ikorodu\n\n"
-        "4. routes - see all routes and stops\n\n"
-        "5. help - show this message\n\n"
-        "6. delete my data - permanently delete all your reports"
+        "4. View all routes & stops:\n"
+        "   routes\n\n"
+        "5. Show this menu:\n"
+        "   help\n\n"
+        "6. Delete your data:\n"
+        "   delete my data"
     )
