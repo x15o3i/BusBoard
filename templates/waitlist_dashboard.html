@@ -18,7 +18,7 @@
             <a class="btn active" href="/waitlist-dashboard">Waitlist Signups</a>
             <a class="btn" href="/waitlist-export">⬇ Export CSV</a>
             <a class="btn" href="/waitlist-dashboard">↻ Refresh</a>
-            <a class="btn" href="/logout" title="Sign out" style="color:#dc2626;">Sign Out</a>
+            <a class="btn btn-logout" href="/logout" title="Sign out">Sign Out</a>
         </div>
     </header>
 
@@ -30,7 +30,8 @@
             <div class="card-header">
                 <span class="card-title">Waitlist Signups (<span id="signup-count">{{ entries|length }}</span>)</span>
             </div>
-            <table>
+            <div class="table-responsive">
+                <table>
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -38,18 +39,18 @@
                         <th>Email</th>
                         <th>Source</th>
                         <th>Signed Up</th>
-                        <th>Action</th>
+                        <th class="th-action">Action</th>
                     </tr>
                 </thead>
                 <tbody id="waitlist-body">
                     {% for entry in entries %}
                     <tr id="waitlist-row-{{ entry[0] }}">
-                        <td>{{ entry[1] if entry[1] else '-' }}</td>
+                        <td class="user-name">{{ entry[1] if entry[1] else '-' }}</td>
                         <td><strong>{{ entry[2] }}</strong></td>
-                        <td>{{ entry[3] if entry[3] else '-' }}</td>
+                        <td class="user-email">{{ entry[3] if entry[3] else '-' }}</td>
                         <td><span class="tag">{{ entry[4] }}</span></td>
-                        <td class="muted">{{ entry[5] }}</td>
-                        <td>
+                        <td class="muted">{{ (entry[5]|string)[:19] if entry[5] else '-' }}</td>
+                        <td class="td-action">
                             <button class="btn btn-danger btn-sm" onclick="deleteEntry({{ entry[0] }}, '{{ entry[2] }}')">Delete</button>
                         </td>
                     </tr>
@@ -58,6 +59,7 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
     </main>
 

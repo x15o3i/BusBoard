@@ -22,6 +22,13 @@ This document tracks all changes, refactorings, structural evolutions, and archi
   - Added `delete_waitlist_entry(entry_id)` query executing `DELETE FROM waitlist WHERE id = %s`.
   - Created authenticated endpoint `POST /waitlist/delete/<int:entry_id>`.
   - Added interactive "Delete" buttons in [`templates/waitlist_dashboard.html`](file:///home/th3mw/DEV/BusBoard/templates/waitlist_dashboard.html) with confirmation dialog and dynamic row removal.
+- **Dashboard & Signups CSS Fix & UI Refinements**:
+  - Resolved CSS parsing bug in [`static/css/dashboard.css`](file:///home/th3mw/DEV/BusBoard/static/css/dashboard.css) caused by an unclosed `.btn:hover` block that suppressed table, card, tag, and grid styles.
+  - Added responsive `.table-responsive` containers preventing desktop clipping and enabling smooth touch scrolling on mobile devices.
+  - Standardized `.filter-bar` and select styling inside `dashboard.css` using the BusBoard color palette.
+  - Added `.btn-logout` styling for the sign out button.
+  - Formatted and truncated timestamp microsecond fractions cleanly on both dashboards.
+  - Visual verification executed and confirmed via headless Playwright browser.
 - **Test Suite Expansion**:
   - Expanded test suite from 27 to 33 tests in [`tests/test_app.py`](file:///home/th3mw/DEV/BusBoard/tests/test_app.py) verifying login, logout, unauthenticated redirects, session access, and waitlist deletion.
 

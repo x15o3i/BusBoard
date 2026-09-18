@@ -6,46 +6,6 @@
     <title>BusBoard — Admin Dashboard</title>
     <link rel="stylesheet" href="/dashboard.css">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
-    <style>
-        .filter-bar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .filter-bar select {
-            background: #0d1b2a;
-            color: #e2e8f0;
-            border: 1px solid #1e3a5f;
-            border-radius: 6px;
-            padding: 6px 12px;
-            font-size: 13px;
-            cursor: pointer;
-            outline: none;
-        }
-        .filter-bar select:focus {
-            border-color: #3b82f6;
-        }
-        .filter-count {
-            font-size: 12px;
-            color: #64748b;
-        }
-        tr[data-route].hidden { display: none; }
-        .sync-pulse {
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #10b981;
-            margin-right: 5px;
-            box-shadow: 0 0 8px #10b981;
-            animation: pulse-ring 2s infinite;
-        }
-        @keyframes pulse-ring {
-            0% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(1.2); }
-            100% { opacity: 1; transform: scale(1); }
-        }
-    </style>
 </head>
 <body>
     <header>
@@ -58,7 +18,7 @@
             <a class="btn" href="/waitlist-dashboard">Waitlist Signups</a>
             <button class="btn" onclick="fetchDashboardData()">↻ Sync</button>
             <span class="live-badge"><span class="dot"></span> Live</span>
-            <a class="btn" href="/logout" title="Sign out" style="color:#dc2626;">Sign Out</a>
+            <a class="btn btn-logout" href="/logout" title="Sign out">Sign Out</a>
         </div>
     </header>
 
@@ -98,7 +58,8 @@
                     <span class="filter-count" id="filter-count"></span>
                 </div>
             </div>
-            <table id="reports-table">
+            <div class="table-responsive">
+                <table id="reports-table">
                 <thead>
                     <tr>
                         <th>User</th>
@@ -113,17 +74,18 @@
                     {% for r in reports %}
                     <tr data-route="{{ r.route }}">
                         <td>{{ r.sender }}</td>
-                        <td>{{ r.from_stop }}</td>
-                        <td>{{ r.to_stop }}</td>
+                        <td class="user-name">{{ r.from_stop }}</td>
+                        <td class="user-name">{{ r.to_stop }}</td>
                         <td><span class="tag">{{ r.route }}</span></td>
                         <td>{{ r.travel }}</td>
-                        <td class="muted">{{ r.timestamp }}</td>
+                        <td class="muted">{{ (r.timestamp|string)[:19] if r.timestamp else '-' }}</td>
                     </tr>
                     {% else %}
                     <tr><td colspan="6" class="empty">No reports yet</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
     </main>
 
@@ -194,11 +156,11 @@
                         rowsHtml += `
                         <tr data-route="${r.route}">
                             <td>${r.sender}</td>
-                            <td>${r.from_stop}</td>
-                            <td>${r.to_stop}</td>
+                            <td class="user-name">${r.from_stop}</td>
+                            <td class="user-name">${r.to_stop}</td>
                             <td><span class="tag">${r.route}</span></td>
                             <td>${r.travel}</td>
-                            <td class="muted">${r.timestamp}</td>
+                            <td class="muted">${(r.timestamp || '').toString().slice(0, 19)}</td>
                         </tr>
                         `;
                     });
