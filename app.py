@@ -62,6 +62,19 @@ def dashboard_css():
     return send_from_directory(base_dir, "dashboard.css")
 
 
+@app.route("/debug-env")
+@requires_auth
+def debug_env():
+    import os
+    return jsonify({
+        "PHONE_NUMBER_ID": config.PHONE_NUMBER_ID,
+        "ACCESS_TOKEN_PREFIX": config.ACCESS_TOKEN[:20] + "...",
+        "VERIFY_TOKEN": config.VERIFY_TOKEN,
+        "DATABASE_URL_SET": bool(config.DATABASE_URL),
+        "ENV_PHONE_NUMBER_ID": os.environ.get("PHONE_NUMBER_ID", "NOT_SET"),
+    })
+
+
 @app.route("/privacy")
 def privacy():
     return """<!DOCTYPE html>
