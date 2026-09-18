@@ -1,8 +1,13 @@
 """Fetch real travel times between stops using OpenRouteService."""
 
+import sys
+import os
 import time
 import requests
-import sqlite3
+
+# Ensure project root is in sys.path
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import config
 
 ROUTES = {
@@ -129,19 +134,18 @@ def update_routes() -> None:
     print("\nSaving updated routes to database...")
     try:
         import database
-        conn, is_pg = database.get_connection()
+        conn = database.get_connection()
         cursor = conn.cursor()
         
         for route_name in routes_to_delete:
-            database._execute(cursor, "DELETE FROM routes WHERE route = ?", (route_name,), is_pg=is_pg)
+            cursor.execute("DELETE FROM routes WHERE route = %s", (route_name,))
             
-        database._executemany(
-            cursor,
-            "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (?, ?, ?, ?)",
-            new_route_data,
-            is_pg=is_pg
+        cursor.executemany(
+            "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (%s, %s, %s, %s)",
+            new_route_data
         )
         conn.commit()
+        cursor.close()
         print("Database updated successfully.")
     except Exception as e:
         print(f"Error updating database: {e}")
