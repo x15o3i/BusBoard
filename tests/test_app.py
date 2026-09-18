@@ -1,0 +1,127 @@
+"""Integration tests for BusBoard Flask endpoints and webhooks."""
+
+import unittest
+import base64
+from unittest.mock import patch
+from src.busboard import create_app
+import src.busboard.config as config
+
+
+class TestAppEndpoints(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app()
+        self.app.config["TESTING"] = True
+        self.client = self.app.test_client()
+
+        # Auth header for admin routes
+        creds = f"{config.ADMIN_USERNAME}:{config.ADMIN_PASSWORD}"
+        b64 = base64.b64encode(creds.encode("utf-8")).decode("utf-8")
+        self.auth_headers = {"Authorization": f"Basic {b64}"}
+
+    def test_landing_page(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"BusBoard", response.data)
+        self.assertIn(b"Lagos BRT", response.data)
+
+    def test_static_routes_backward_compatible(self):
+        css = self.client.get("/style.css")
+        self.assertEqual(css.status_code, 200)
+
+        dash_css = self.client.get("/dashboard.css")
+        self.assertEqual(dash_css.status_code, 200)
+
+        js = self.client.get("/main.js")
+        self.assertEqual(js.status_code, 200)
+
+    def test_privacy_page(self):
+        response = self.client.get("/privacy")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Privacy Policy", response.data)
+
+    def test_delete_data_page(self):
+        response = self.client.get("/delete-data")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Data Deletion Instructions", response.data)
+
+    def test_webhook_get_verification_success(self):
+        response = self.client.get(
+            f"/webhook?hub.mode=subscribe&hub.verify_token={config.VERIFY_TOKEN}&hub.challenge=test_12345"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data.decode("utf-8"), "test_12345")
+
+    def test_webhook_get_verification_failure(self):
+        response = self.client.get(
+            "/webhook?hub.mode=subscribe&hub.verify_token=wrong_token&hub.challenge=test_12345"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    @patch("src.busboard.send_message")
+    def test_webhook_post_message(self, mock_send):
+        mock_send.return_value = {"status": "success"}
+        payload = {
+            "entry": [{
+                "changes": [{
+                    "value": {
+                        "messages": [{
+                            "from": "2348099999999",
+                            "text": {"body": "help"}
+                        }]
+                    }
+                }]
+            }]
+        }
+        response = self.client.post("/webhook", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok"})
+        mock_send.assert_called_once()
+
+    def test_waitlist_post_json_success(self):
+        payload = {
+            "name": "Integration Tester",
+            "contact": "2348011223344",
+            "email": "tester@example.com",
+            "source": "automated_test"
+        }
+        response = self.client.post("/waitlist", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"ok": True})
+
+    def test_waitlist_post_missing_contact(self):
+        payload = {"name": "No Contact"}
+        response = self.client.post("/waitlist", json=payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.get_json()["ok"])
+
+    def test_dashboard_unauthorized(self):
+        response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 401)
+
+    def test_dashboard_authorized(self):
+        response = self.client.get("/dashboard", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Admin Dashboard", response.data)
+
+    def test_waitlist_dashboard_authorized(self):
+        response = self.client.get("/waitlist-dashboard", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Waitlist Dashboard", response.data)
+
+    def test_waitlist_export_authorized(self):
+        response = self.client.get("/waitlist-export", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "text/csv")
+        self.assertIn(b"Name,Contact,Email,Source,Signed Up", response.data)
+
+    def test_api_dashboard_data_authorized(self):
+        response = self.client.get("/api/dashboard-data", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertIn("stats", data)
+        self.assertIn("reports", data)
+        self.assertIn("unique_routes", data)
+
+
+if __name__ == "__main__":
+    unittest.main()
