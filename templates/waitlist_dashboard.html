@@ -53,7 +53,7 @@
                         <td><span class="tag">{{ entry[4] }}</span></td>
                         <td class="muted">{{ (entry[5]|string)[:19] if entry[5] else '-' }}</td>
                         <td class="td-action">
-                            <button class="btn btn-danger btn-sm" onclick="deleteEntry({{ entry[0] }}, '{{ entry[2] }}')">Delete</button>
+                            <button class="btn btn-danger btn-sm" data-id="{{ entry[0] }}" data-contact="{{ entry[2] }}" onclick="deleteEntryBtn(this)">Delete</button>
                         </td>
                     </tr>
                     {% else %}
@@ -66,6 +66,12 @@
     </main>
 
     <script>
+        function deleteEntryBtn(btn) {
+            const id = btn.getAttribute('data-id');
+            const contact = btn.getAttribute('data-contact');
+            deleteEntry(id, contact);
+        }
+
         async function deleteEntry(id, contact) {
             if (!confirm(`Are you sure you want to delete the waitlist entry for "${contact}"?`)) {
                 return;

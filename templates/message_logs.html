@@ -89,10 +89,10 @@
                             <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="{{ log.reply_text }}">{{ log.reply_text }}</td>
                             <td><span class="status-pill status-{{ log.status }}">{{ log.status }}</span></td>
                             <td>
-                                <button class="btn btn-sm" onclick='viewPayload({{ log.raw_payload|tojson|safe }})' title="Inspect raw webhook JSON payload">{ } JSON</button>
+                                <button class="btn btn-sm" data-payload="{{ log.raw_payload }}" onclick="openPayloadModal(this)" title="Inspect raw webhook JSON payload">{ } JSON</button>
                             </td>
                             <td class="td-action">
-                                <button class="btn btn-danger btn-sm" onclick="deleteLog({{ log.id }}, '{{ log.sender }}')">Delete</button>
+                                <button class="btn btn-danger btn-sm" data-id="{{ log.id }}" data-sender="{{ log.sender }}" onclick="deleteLogBtn(this)">Delete</button>
                             </td>
                         </tr>
                         {% else %}
@@ -144,6 +144,17 @@
                     counter.textContent = '';
                 }
             }
+        }
+
+        function openPayloadModal(btn) {
+            const raw = btn.getAttribute('data-payload');
+            viewPayload(raw);
+        }
+
+        function deleteLogBtn(btn) {
+            const id = btn.getAttribute('data-id');
+            const sender = btn.getAttribute('data-sender');
+            deleteLog(id, sender);
         }
 
         function viewPayload(raw) {
@@ -228,7 +239,7 @@
                 } else {
                     let rowsHtml = '';
                     data.logs.forEach(log => {
-                        const payloadJsonStr = JSON.stringify(log.raw_payload);
+                        const safePayload = (log.raw_payload || '').replace(/"/g, '&quot;');
                         rowsHtml += `
                         <tr id="log-row-${log.id}" data-intent="${log.intent}" data-sender="${log.sender}" data-text="${log.message_text}">
                             <td class="muted">${log.created_at}</td>
@@ -238,10 +249,10 @@
                             <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="${log.reply_text}">${log.reply_text}</td>
                             <td><span class="status-pill status-${log.status}">${log.status}</span></td>
                             <td>
-                                <button class="btn btn-sm" onclick='viewPayload(${payloadJsonStr})' title="Inspect raw webhook JSON payload">{ } JSON</button>
+                                <button class="btn btn-sm" data-payload="${safePayload}" onclick="openPayloadModal(this)" title="Inspect raw webhook JSON payload">{ } JSON</button>
                             </td>
                             <td class="td-action">
-                                <button class="btn btn-danger btn-sm" onclick="deleteLog(${log.id}, '${log.sender}')">Delete</button>
+                                <button class="btn btn-danger btn-sm" data-id="${log.id}" data-sender="${log.sender}" onclick="deleteLogBtn(this)">Delete</button>
                             </td>
                         </tr>
                         `;
