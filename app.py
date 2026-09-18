@@ -112,6 +112,68 @@ def privacy():
 </html>""", 200
 
 
+@app.route("/delete-data")
+def delete_data():
+    return """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — Data Deletion Instructions</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 760px; margin: 60px auto; padding: 0 24px; color: #1a202c; line-height: 1.7; }
+        h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+        h2 { font-size: 18px; font-weight: 600; margin-top: 36px; }
+        p, li { font-size: 15px; color: #4a5568; }
+        .badge { display: inline-block; background: #011b44; color: #fff; border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 700; margin-bottom: 16px; letter-spacing: 0.5px; }
+        .updated { font-size: 13px; color: #718096; margin-bottom: 32px; }
+        .step { background: #f7fafc; border-left: 3px solid #011b44; border-radius: 6px; padding: 16px 20px; margin: 16px 0; }
+        .step strong { display: block; margin-bottom: 4px; color: #1a202c; }
+        code { background: #edf2f7; border-radius: 4px; padding: 2px 6px; font-family: monospace; font-size: 14px; }
+        a { color: #2b6cb0; }
+    </style>
+</head>
+<body>
+    <div class="badge">BusBoard</div>
+    <h1>Data Deletion Instructions</h1>
+    <p class="updated">Last updated: September 2026</p>
+
+    <p>BusBoard is committed to protecting your privacy. If you would like to request the deletion of any personal data we hold about you, please follow the steps below.</p>
+
+    <h2>What Data We Store</h2>
+    <p>When you interact with BusBoard via WhatsApp, we may store:</p>
+    <ul>
+        <li>Your WhatsApp phone number</li>
+        <li>Bus boarding reports you submitted (stop, destination, route, timestamp)</li>
+    </ul>
+    <p>We do <strong>not</strong> store your name, photos, GPS location, or any other personal data.</p>
+
+    <h2>How to Request Data Deletion</h2>
+
+    <div class="step">
+        <strong>Option 1 — WhatsApp Message (Fastest)</strong>
+        Send the word <code>delete my data</code> to the BusBoard WhatsApp number. We will delete all reports associated with your phone number within 48 hours and confirm via WhatsApp.
+    </div>
+
+    <div class="step">
+        <strong>Option 2 — Manual Request</strong>
+        If you are unable to contact us via WhatsApp, you may submit a deletion request by visiting our <a href="/privacy">Privacy Policy</a> page and following the contact instructions there.
+    </div>
+
+    <h2>What Happens After Your Request</h2>
+    <ul>
+        <li>All bus reports linked to your phone number will be permanently deleted from our database.</li>
+        <li>Your phone number will be removed from our records.</li>
+        <li>Deletion is completed within <strong>48 hours</strong> of a confirmed request.</li>
+        <li>You will receive a WhatsApp confirmation once deletion is complete.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <p>If you have any questions about data deletion, please contact us via the BusBoard WhatsApp number or refer to our <a href="/privacy">Privacy Policy</a>.</p>
+</body>
+</html>""", 200
+
+
 @app.route("/webhook", methods=["GET"])
 def verify_webhook():
     """Verify webhook token for Facebook Messenger."""
