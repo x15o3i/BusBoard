@@ -4,6 +4,12 @@ This document tracks all changes, refactorings, structural evolutions, and archi
 
 ---
 
+## [Version 1.0.0] — September 2026 (Baseline Established)
+
+The repository has reached **Version 1.0.0**. For future suggestions, feature enhancements, and technical specifications organized in recommended priority order, see [`ROADMAP.md`](file:///home/th3mw/DEV/BusBoard/ROADMAP.md).
+
+---
+
 ## [Current] — September 2026
 
 ### Milestone: WhatsApp Message Request Log Collection Dashboard

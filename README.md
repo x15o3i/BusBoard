@@ -81,6 +81,7 @@ BusBoard/
 ├── .gitignore
 ├── app.py                     # Root application entrypoint (Gunicorn / Vercel / dev)
 ├── CHANGES.md                 # Change log and architecture history
+├── ROADMAP.md                 # Strategic product roadmap & V1 suggestions
 ├── config.py                  # Root proxy to src.busboard.config
 ├── package.json               # Node dependencies & deck scripts
 ├── Procfile                   # Gunicorn Procfile (web: gunicorn app:app)
