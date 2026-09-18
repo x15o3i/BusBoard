@@ -142,6 +142,10 @@ def create_app():
     def dashboard_css():
         return send_from_directory(os.path.join(static_dir, "css"), "dashboard.css")
 
+    @app.route("/favicon.ico")
+    def favicon():
+        return Response("", status=204, mimetype="image/x-icon")
+
     @app.route("/main.js")
     def main_js():
         return send_from_directory(os.path.join(static_dir, "js"), "main.js")
