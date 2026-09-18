@@ -79,11 +79,16 @@ def verify_webhook():
 def receive_message():
     """Receive and process incoming messages from WhatsApp."""
     data = request.get_json()
+    print(f"[DEBUG] Webhook payload: {data}")
+    print(f"[DEBUG] Using PHONE_NUMBER_ID: {config.PHONE_NUMBER_ID}")
+    print(f"[DEBUG] ACCESS_TOKEN prefix: {config.ACCESS_TOKEN[:20]}...")
     sender, text = parse_message(data)
 
     if sender and text:
+        print(f"[DEBUG] Processing from {sender}: '{text}'")
         reply = process_message(sender, text)
-        send_message(sender, reply)
+        res = send_message(sender, reply)
+        print(f"[DEBUG] Meta API response: {res}")
 
     return jsonify({"status": "ok"}), 200
 
