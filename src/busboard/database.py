@@ -700,3 +700,50 @@ def get_all_message_logs_csv():
     conn.close()
     return rows
 
+
+def get_broadcast_recipients(window_hours=24):
+    """
+    Get unique sender phone numbers.
+    If window_hours is provided (e.g. 24), returns senders active in the last N hours.
+    If window_hours is None, returns all unique senders across users, message_logs, and reports.
+    """
+    conn = get_connection()
+    cursor = conn.cursor()
+    if window_hours:
+        since = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+        cursor.execute("""
+            SELECT DISTINCT sender FROM (
+                SELECT sender FROM message_logs WHERE created_at >= %s
+                UNION
+                SELECT sender FROM reports WHERE timestamp >= %s
+            ) sub
+            WHERE sender IS NOT NULL AND sender != ''
+        """, (since, since))
+    else:
+        cursor.execute("""
+            SELECT DISTINCT sender FROM (
+                SELECT sender FROM users
+                UNION
+                SELECT sender FROM message_logs
+                UNION
+                SELECT sender FROM reports
+            ) sub
+            WHERE sender IS NOT NULL AND sender != ''
+        """)
+
+    rows = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return [r[0] for r in rows if r[0]]
+
+
+def get_broadcast_stats():
+    """Return count of active 24h users and total registered users for broadcast planning."""
+    active_24h = len(get_broadcast_recipients(window_hours=24))
+    total_users = len(get_broadcast_recipients(window_hours=None))
+    return {
+        "active_24h": active_24h,
+        "total_users": total_users
+    }
+
+

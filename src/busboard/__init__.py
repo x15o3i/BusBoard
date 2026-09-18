@@ -12,23 +12,25 @@ from flask import (
 
 try:
     from . import config
-    from .bot import parse_message, process_message, send_message, classify_intent
+    from .bot import parse_message, process_message, send_message, classify_intent, send_broadcast
     from .database import (
         init_db, seed_routes,
         add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
         get_all_reports, get_stats,
         log_message_request, get_message_logs, get_message_logs_stats,
-        delete_message_log, get_all_message_logs_csv
+        delete_message_log, get_all_message_logs_csv,
+        get_broadcast_recipients, get_broadcast_stats
     )
 except ImportError:
     import config
-    from bot import parse_message, process_message, send_message, classify_intent
+    from bot import parse_message, process_message, send_message, classify_intent, send_broadcast
     from database import (
         init_db, seed_routes,
         add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
         get_all_reports, get_stats,
         log_message_request, get_message_logs, get_message_logs_stats,
-        delete_message_log, get_all_message_logs_csv
+        delete_message_log, get_all_message_logs_csv,
+        get_broadcast_recipients, get_broadcast_stats
     )
 
 
@@ -455,5 +457,49 @@ def create_app():
             mimetype="text/csv",
             headers={"Content-Disposition": "attachment; filename=busboard_wa_messages.csv"}
         )
+
+    @app.route("/broadcast")
+    @requires_auth
+    def broadcast_view():
+        stats = get_broadcast_stats()
+        return render_template("broadcast.html", stats=stats)
+
+    @app.route("/api/broadcast-stats")
+    @requires_auth
+    def api_broadcast_stats():
+        return jsonify(get_broadcast_stats())
+
+    @app.route("/api/broadcast", methods=["POST"])
+    @requires_auth
+    def api_broadcast():
+        data = request.get_json(silent=True) or {}
+        target = data.get("target", "24h")
+        message = (data.get("message") or "").strip()
+        custom_numbers_raw = (data.get("custom_numbers") or "").strip()
+
+        if not message:
+            return jsonify({"ok": False, "error": "Message text cannot be empty."}), 400
+
+        recipients = []
+        if target == "24h":
+            recipients = get_broadcast_recipients(window_hours=24)
+        elif target == "all":
+            recipients = get_broadcast_recipients(window_hours=None)
+        elif target == "custom":
+            if not custom_numbers_raw:
+                return jsonify({"ok": False, "error": "Please provide at least one phone number."}), 400
+            for line in custom_numbers_raw.replace(",", "\n").split("\n"):
+                clean = line.strip().replace(" ", "").replace("+", "").replace("-", "")
+                if clean:
+                    recipients.append(clean)
+            recipients = list(set(recipients))
+        else:
+            return jsonify({"ok": False, "error": "Invalid broadcast target."}), 400
+
+        if not recipients:
+            return jsonify({"ok": False, "error": "No recipients found for the selected audience."}), 400
+
+        results = send_broadcast(recipients, message)
+        return jsonify({"ok": True, "results": results})
 
     return app

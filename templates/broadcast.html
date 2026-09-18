@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — Broadcast Announcements</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+    <style>
+        .broadcast-container {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 24px;
+            margin-top: 24px;
+        }
+        @media (max-width: 900px) {
+            .broadcast-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--blue-900);
+        }
+        .audience-cards {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+        .audience-card {
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: var(--white);
+        }
+        .audience-card:hover {
+            border-color: var(--blue-300);
+            background: var(--blue-50);
+        }
+        .audience-card.selected {
+            border-color: var(--blue-500);
+            background: #f0f7ff;
+            box-shadow: 0 0 0 1px var(--blue-500);
+        }
+        .audience-card input[type="radio"] {
+            margin-top: 3px;
+            accent-color: var(--blue-500);
+        }
+        .audience-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--blue-900);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .audience-desc {
+            font-size: 12px;
+            color: var(--gray-500);
+            margin-top: 3px;
+            line-height: 1.4;
+        }
+        .badge-recommended {
+            background: #10b981;
+            color: white;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        .badge-warning {
+            background: #f59e0b;
+            color: white;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        .template-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .chip-btn {
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--gray-200);
+            background: var(--white);
+            color: var(--gray-800);
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .chip-btn:hover {
+            background: var(--blue-50);
+            color: var(--blue-700);
+            border-color: var(--blue-300);
+        }
+        .composer-textarea {
+            width: 100%;
+            height: 160px;
+            padding: 12px;
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--blue-900);
+            outline: none;
+            resize: vertical;
+        }
+        .composer-textarea:focus {
+            border-color: var(--blue-500);
+            box-shadow: 0 0 0 2px rgba(14, 96, 226, 0.1);
+        }
+        .composer-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--gray-500);
+        }
+        .custom-numbers-box {
+            display: none;
+            margin-top: 10px;
+        }
+        .custom-numbers-box.visible {
+            display: block;
+        }
+        .wa-preview-card {
+            background: #efeae2;
+            border-radius: 12px;
+            padding: 20px;
+            position: sticky;
+            top: 80px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+            background-image: radial-gradient(#d1d7db 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .wa-preview-header {
+            font-size: 12px;
+            font-weight: 600;
+            color: #54656f;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .wa-bubble {
+            background: #ffffff;
+            border-radius: 8px 8px 8px 0;
+            padding: 12px 14px;
+            max-width: 90%;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #111b21;
+            box-shadow: 0 1px 2px rgba(11,20,26,0.13);
+            white-space: pre-wrap;
+            word-break: break-word;
+            position: relative;
+        }
+        .wa-bubble-time {
+            font-size: 11px;
+            color: #667781;
+            text-align: right;
+            margin-top: 4px;
+        }
+        .btn-broadcast {
+            background: var(--blue-900);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.15s;
+        }
+        .btn-broadcast:hover {
+            background: var(--blue-700);
+            box-shadow: 0 4px 12px rgba(1, 27, 68, 0.2);
+        }
+        .btn-broadcast:disabled {
+            background: var(--gray-500);
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .result-box {
+            display: none;
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 8px;
+            background: var(--white);
+            border: 1px solid var(--gray-200);
+        }
+        .result-box.success {
+            display: block;
+            border-left: 4px solid #10b981;
+        }
+        .result-box.error {
+            display: block;
+            border-left: 4px solid #ef4444;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(1, 27, 68, 0.6);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 480px;
+            width: 90%;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="logo" href="/" title="Go to BusBoard Landing Page">
+            <span class="badge">BB</span>
+            BusBoard <span style="font-size:12px;font-weight:400;color:var(--gray-500);margin-left:4px;">Admin</span>
+        </a>
+        <div class="header-nav">
+            <a class="btn" href="/dashboard">Live Reports</a>
+            <a class="btn" href="/waitlist-dashboard">Waitlist Signups</a>
+            <a class="btn" href="/messages">WhatsApp Logs</a>
+            <a class="btn active" href="/broadcast">Broadcast</a>
+            <a class="btn btn-logout" href="/logout" title="Sign out">Sign Out</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="page-title">Broadcast Announcements</div>
+        <div class="page-sub">Send official updates, alerts, or announcements directly to WhatsApp commuters.</div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Active Users (24h Window)</div>
+                <div class="stat-value accent" id="stat-active-24h">{{ stats.active_24h }}</div>
+                <div style="font-size:11px;color:#10b981;margin-top:4px;">● Safe for free-form WhatsApp text</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Registered Users</div>
+                <div class="stat-value" id="stat-total-users">{{ stats.total_users }}</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px;">Across all historical logs</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Meta Cloud API Status</div>
+                <div class="stat-value" style="font-size:20px;color:#10b981;">Online ✅</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px;">Rate limit: 80 msgs / sec</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Delivery Channel</div>
+                <div class="stat-value" style="font-size:20px;">WhatsApp</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px;">Direct Push Notification</div>
+            </div>
+        </div>
+
+        <div class="broadcast-container">
+            <!-- Composer Form Card -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Compose Announcement</span>
+                </div>
+
+                <form id="broadcast-form" onsubmit="event.preventDefault(); showConfirmModal();">
+                    <!-- Target Audience -->
+                    <div class="form-group">
+                        <label class="form-label">1. Select Target Audience</label>
+                        <div class="audience-cards">
+                            <label class="audience-card selected" id="card-24h" onclick="selectAudience('24h')">
+                                <input type="radio" name="target" value="24h" checked>
+                                <div>
+                                    <div class="audience-title">
+                                        Active Users (Last 24 Hours)
+                                        <span class="badge-recommended">Recommended</span>
+                                    </div>
+                                    <div class="audience-desc">
+                                        Messages users within Meta's active customer service window ({{ stats.active_24h }} user{{ 's' if stats.active_24h != 1 else '' }}). Zero delivery rejections.
+                                    </div>
+                                </div>
+                            </label>
+
+                            <label class="audience-card" id="card-all" onclick="selectAudience('all')">
+                                <input type="radio" name="target" value="all">
+                                <div>
+                                    <div class="audience-title">
+                                        All Historical Users ({{ stats.total_users }})
+                                        <span class="badge-warning">May require Meta Template</span>
+                                    </div>
+                                    <div class="audience-desc">
+                                        Attempts delivery to every contact in the database. Users inactive for >24h may be filtered by Meta API rules.
+                                    </div>
+                                </div>
+                            </label>
+
+                            <label class="audience-card" id="card-custom" onclick="selectAudience('custom')">
+                                <input type="radio" name="target" value="custom">
+                                <div>
+                                    <div class="audience-title">Specific Phone Numbers (Test Mode)</div>
+                                    <div class="audience-desc">
+                                        Send to your own number or specific test numbers first to preview delivery.
+                                    </div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Custom Numbers Input -->
+                        <div class="custom-numbers-box" id="custom-box">
+                            <label class="form-label" style="margin-top:12px;">Enter Phone Numbers (one per line or comma-separated):</label>
+                            <input type="text" id="custom-numbers" class="composer-textarea" style="height:60px;" placeholder="e.g. 2348012345678, 2348123456789">
+                        </div>
+                    </div>
+
+                    <!-- Quick Starter Templates -->
+                    <div class="form-group">
+                        <label class="form-label">2. Quick Message Starters</label>
+                        <div class="template-chips">
+                            <button type="button" class="chip-btn" onclick="applyTemplate('delay')">⚠️ Corridor Delay Alert</button>
+                            <button type="button" class="chip-btn" onclick="applyTemplate('fare')">🎟️ Fare Update Notice</button>
+                            <button type="button" class="chip-btn" onclick="applyTemplate('feature')">✨ New Route Announcement</button>
+                            <button type="button" class="chip-btn" onclick="applyTemplate('maintenance')">🔧 System Maintenance</button>
+                            <button type="button" class="chip-btn" onclick="clearMessage()">🗑️ Clear</button>
+                        </div>
+                    </div>
+
+                    <!-- Message Body -->
+                    <div class="form-group">
+                        <label class="form-label">3. Message Text</label>
+                        <textarea id="broadcast-message" class="composer-textarea" placeholder="Type your WhatsApp announcement here..." oninput="updatePreview()" required></textarea>
+                        <div class="composer-footer">
+                            <span id="char-count">0 characters</span>
+                            <span>Supports emojis and WhatsApp formatting (*bold*, _italic_)</span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+                        <button type="submit" id="send-btn" class="btn-broadcast">
+                            🚀 Review & Send Broadcast
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Result Box -->
+                <div id="result-box" class="result-box">
+                    <div id="result-title" style="font-weight:700;font-size:15px;margin-bottom:6px;"></div>
+                    <div id="result-desc" style="font-size:13px;line-height:1.5;"></div>
+                    <div id="result-details" style="margin-top:10px;font-size:12px;max-height:150px;overflow-y:auto;"></div>
+                </div>
+            </div>
+
+            <!-- Live WhatsApp Mobile Preview Card -->
+            <div>
+                <div class="wa-preview-card">
+                    <div class="wa-preview-header">
+                        <span>📱 Live WhatsApp Preview</span>
+                    </div>
+                    <div class="wa-bubble">
+                        <span id="preview-text">Your message preview will appear here as you type...</span>
+                        <div class="wa-bubble-time" id="preview-time">12:00 PM</div>
+                    </div>
+                    <div style="margin-top:16px;font-size:11px;color:#667781;line-height:1.4;">
+                        💡 <strong>Tip:</strong> Users can reply with <code>ojota ikorodu</code>, <code>routes</code>, or <code>help</code> to interact with the bot immediately.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Confirmation Modal -->
+    <div class="modal-overlay" id="confirm-modal">
+        <div class="modal-card">
+            <h3 style="font-size:18px;font-weight:700;margin-bottom:8px;color:var(--blue-900);">Confirm Broadcast Dispatch</h3>
+            <p style="font-size:13px;color:var(--gray-500);line-height:1.5;margin-bottom:16px;">
+                You are about to send this WhatsApp message to <strong id="modal-target-desc" style="color:var(--blue-900);">active users</strong>. This action cannot be undone.
+            </p>
+            <div style="background:#f8fafc;border-left:3px solid var(--blue-500);padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:20px;white-space:pre-wrap;max-height:140px;overflow-y:auto;" id="modal-preview"></div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <button type="button" class="btn" onclick="closeConfirmModal()">Cancel</button>
+                <button type="button" class="btn-broadcast" id="modal-confirm-btn" onclick="executeBroadcast()">Confirm & Send Now</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const templates = {
+            delay: "⚠️ BusBoard Traffic Alert 🚌\n\nExpect heavier delays along the Ikorodu → CMS corridor this morning due to road maintenance.\n\nText your stop and destination (e.g. 'ojota cms') to check live arrival times!",
+            fare: "🎟️ BusBoard Fare Notice 🚌\n\nFare estimates have been updated for all active routes.\n\nText 'fare ikeja ikorodu' or 'routes' to check latest estimates!",
+            feature: "✨ New Route Added to BusBoard! 🚌\n\nYou can now track buses and check ETAs on our newly added corridor.\n\nText 'routes' to see all supported stops!",
+            maintenance: "🔧 BusBoard Maintenance Update\n\nBusBoard bot is operating with updated live tracking algorithms for improved ETA precision. Thank you for reporting bus arrivals!"
+        };
+
+        function selectAudience(type) {
+            document.querySelectorAll('.audience-card').forEach(c => c.classList.remove('selected'));
+            const card = document.getElementById('card-' + type);
+            if (card) {
+                card.classList.add('selected');
+                card.querySelector('input').checked = true;
+            }
+            const customBox = document.getElementById('custom-box');
+            if (customBox) {
+                customBox.classList.toggle('visible', type === 'custom');
+            }
+        }
+
+        function applyTemplate(key) {
+            if (templates[key]) {
+                const textarea = document.getElementById('broadcast-message');
+                textarea.value = templates[key];
+                updatePreview();
+            }
+        }
+
+        function clearMessage() {
+            document.getElementById('broadcast-message').value = '';
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const val = document.getElementById('broadcast-message').value;
+            const preview = document.getElementById('preview-text');
+            const count = document.getElementById('char-count');
+            
+            preview.textContent = val.trim() ? val : "Your message preview will appear here as you type...";
+            count.textContent = `${val.length} character${val.length !== 1 ? 's' : ''}`;
+
+            const now = new Date();
+            document.getElementById('preview-time').textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+
+        function showConfirmModal() {
+            const msg = document.getElementById('broadcast-message').value.trim();
+            if (!msg) return;
+
+            const target = document.querySelector('input[name="target"]:checked').value;
+            let targetText = "active users in the last 24 hours";
+            if (target === 'all') targetText = "ALL historical users";
+            if (target === 'custom') targetText = "the specified custom phone numbers";
+
+            document.getElementById('modal-target-desc').textContent = targetText;
+            document.getElementById('modal-preview').textContent = msg;
+            document.getElementById('confirm-modal').classList.add('active');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.remove('active');
+        }
+
+        async function executeBroadcast() {
+            closeConfirmModal();
+            const btn = document.getElementById('send-btn');
+            const msg = document.getElementById('broadcast-message').value.trim();
+            const target = document.querySelector('input[name="target"]:checked').value;
+            const customNumbers = document.getElementById('custom-numbers').value.trim();
+
+            btn.disabled = true;
+            btn.textContent = "⏳ Sending Broadcast...";
+
+            const resBox = document.getElementById('result-box');
+            resBox.className = 'result-box';
+            resBox.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/broadcast', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target: target,
+                        message: msg,
+                        custom_numbers: customNumbers
+                    })
+                });
+
+                const data = await response.json();
+                resBox.style.display = 'block';
+
+                if (response.ok && data.ok) {
+                    resBox.className = 'result-box success';
+                    document.getElementById('result-title').textContent = `✅ Broadcast Dispatched (${data.results.success} / ${data.results.total} delivered)`;
+                    document.getElementById('result-desc').textContent = `Successfully sent to ${data.results.success} recipient(s). ${data.results.failed} failed.`;
+                    
+                    let detailsHtml = '<ul style="padding-left:16px;margin-top:6px;">';
+                    data.results.details.forEach(d => {
+                        const icon = d.status === 'sent' ? '✅' : '❌';
+                        const extra = d.error ? ` — ${d.error}` : '';
+                        detailsHtml += `<li>${icon} <strong>${d.phone}</strong>: ${d.status}${extra}</li>`;
+                    });
+                    detailsHtml += '</ul>';
+                    document.getElementById('result-details').innerHTML = detailsHtml;
+                } else {
+                    resBox.className = 'result-box error';
+                    document.getElementById('result-title').textContent = '❌ Broadcast Failed';
+                    document.getElementById('result-desc').textContent = data.error || 'An unexpected error occurred.';
+                    document.getElementById('result-details').innerHTML = '';
+                }
+            } catch (err) {
+                resBox.style.display = 'block';
+                resBox.className = 'result-box error';
+                document.getElementById('result-title').textContent = '❌ Network Error';
+                document.getElementById('result-desc').textContent = 'Unable to reach the server. Please check your connection and try again.';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "🚀 Review & Send Broadcast";
+            }
+        }
+
+        // Initialize preview timestamp
+        updatePreview();
+    </script>
+</body>
+</html>

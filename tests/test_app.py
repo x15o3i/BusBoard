@@ -260,6 +260,53 @@ class TestAppEndpoints(unittest.TestCase):
         self.assertIn("reports", data)
         self.assertIn("unique_routes", data)
 
+    def test_broadcast_page_unauthorized(self):
+        response = self.client.get("/broadcast")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    def test_broadcast_page_authorized(self):
+        response = self.client.get("/broadcast", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Broadcast Announcements", response.data)
+        self.assertIn(b"Active Users (24h Window)", response.data)
+
+    def test_api_broadcast_stats(self):
+        response = self.client.get("/api/broadcast-stats", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertIn("active_24h", data)
+        self.assertIn("total_users", data)
+
+    def test_api_broadcast_empty_message(self):
+        response = self.client.post(
+            "/api/broadcast",
+            headers=self.auth_headers,
+            json={"target": "custom", "custom_numbers": "2348011112222", "message": ""}
+        )
+        self.assertEqual(response.status_code, 400)
+        data = response.get_json()
+        self.assertFalse(data["ok"])
+
+    @patch("src.busboard.bot.send_message")
+    def test_api_broadcast_custom_dispatch(self, mock_send):
+        mock_send.return_value = {"messages": [{"id": "wamid.broadcast.test"}]}
+        response = self.client.post(
+            "/api/broadcast",
+            headers=self.auth_headers,
+            json={
+                "target": "custom",
+                "custom_numbers": "2348011112222, 2348099998888",
+                "message": "Traffic update test"
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["results"]["total"], 2)
+        self.assertEqual(data["results"]["success"], 2)
+        self.assertEqual(mock_send.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

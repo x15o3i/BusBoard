@@ -3,19 +3,24 @@
 import requests
 from datetime import datetime, timezone, timedelta
 
+import json
+import time
+
 try:
     from . import config
     from .database import (
         log_report, get_recent_reports, get_stop_minutes, get_stop_order,
         get_next_stop, is_new_user, has_seen_user, mark_user_seen,
-        get_distinct_routes, get_all_stop_names, get_all_routes, delete_user_data
+        get_distinct_routes, get_all_stop_names, get_all_routes, delete_user_data,
+        log_message_request
     )
 except ImportError:
     import config
     from database import (
         log_report, get_recent_reports, get_stop_minutes, get_stop_order,
         get_next_stop, is_new_user, has_seen_user, mark_user_seen,
-        get_distinct_routes, get_all_stop_names, get_all_routes, delete_user_data
+        get_distinct_routes, get_all_stop_names, get_all_routes, delete_user_data,
+        log_message_request
     )
 
 # ---------------------------------------------------------------------------
@@ -446,3 +451,65 @@ def get_help():
         "6. Delete your data:\n"
         "   delete my data"
     )
+
+
+def send_broadcast(recipients, message_text):
+    """
+    Send a broadcast text message to a list of recipient phone numbers.
+    Logs each attempt into message_logs with intent='broadcast'.
+    """
+    results = {
+        "total": len(recipients),
+        "success": 0,
+        "failed": 0,
+        "details": []
+    }
+
+    for phone in recipients:
+        phone = phone.strip()
+        if not phone:
+            continue
+        try:
+            res = send_message(phone, message_text)
+            meta_id = None
+            if isinstance(res, dict) and "messages" in res and res["messages"]:
+                meta_id = res["messages"][0]["id"]
+                status = "sent"
+                results["success"] += 1
+                results["details"].append({
+                    "phone": phone,
+                    "status": "sent",
+                    "id": meta_id
+                })
+            else:
+                err_msg = res.get("error", {}).get("message", "Unknown error") if isinstance(res, dict) else str(res)
+                status = "failed"
+                results["failed"] += 1
+                results["details"].append({
+                    "phone": phone,
+                    "status": "failed",
+                    "error": err_msg
+                })
+
+            log_message_request(
+                sender=phone,
+                message_text="[BROADCAST ANNOUNCEMENT]",
+                intent="broadcast",
+                reply_text=message_text,
+                status=status,
+                meta_message_id=meta_id,
+                raw_payload=json.dumps(res) if isinstance(res, dict) else str(res)
+            )
+
+        except Exception as e:
+            results["failed"] += 1
+            results["details"].append({
+                "phone": phone,
+                "status": "failed",
+                "error": str(e)
+            })
+
+        # Mild rate limiting: 50ms between sends
+        time.sleep(0.05)
+
+    return results
