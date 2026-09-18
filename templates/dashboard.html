@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — Admin Dashboard</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+    <style>
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .filter-bar select {
+            background: #0d1b2a;
+            color: #e2e8f0;
+            border: 1px solid #1e3a5f;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            outline: none;
+        }
+        .filter-bar select:focus {
+            border-color: #3b82f6;
+        }
+        .filter-count {
+            font-size: 12px;
+            color: #64748b;
+        }
+        tr[data-route].hidden { display: none; }
+        .sync-pulse {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-right: 5px;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse-ring 2s infinite;
+        }
+        @keyframes pulse-ring {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="logo" href="/">
+            <span class="badge">BB</span>
+            BusBoard
+        </a>
+        <div class="header-nav">
+            <a class="btn" href="/waitlist-dashboard">Waitlist</a>
+            <button class="btn" onclick="fetchDashboardData()">↻ Sync</button>
+            <span class="live-badge"><span class="dot"></span> Live</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="page-title">Admin Dashboard</div>
+        <div class="page-sub">Real-time bus activity across all routes · <span class="sync-pulse"></span><span id="sync-status">Auto-updating live data</span></div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Reports</div>
+                <div class="stat-value" id="stat-total">{{ stats.total_reports }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Last Hour</div>
+                <div class="stat-value accent" id="stat-last-hour">{{ stats.last_hour }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unique Users</div>
+                <div class="stat-value" id="stat-unique">{{ stats.unique_users }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Busiest Route</div>
+                <div class="stat-value" id="stat-busiest" style="font-size:20px;letter-spacing:-0.5px">{{ stats.busiest_route }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Recent Reports</span>
+                <div class="filter-bar">
+                    <select id="route-filter" aria-label="Filter by route" onchange="applyFilter()">
+                        <option value="">All routes</option>
+                        {% for r in unique_routes %}
+                        <option value="{{ r }}">{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="filter-count" id="filter-count"></span>
+                </div>
+            </div>
+            <table id="reports-table">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Boarded At</th>
+                        <th>Heading To</th>
+                        <th>Route</th>
+                        <th>Travel Time</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody id="reports-body">
+                    {% for r in reports %}
+                    <tr data-route="{{ r.route }}">
+                        <td>{{ r.sender }}</td>
+                        <td>{{ r.from_stop }}</td>
+                        <td>{{ r.to_stop }}</td>
+                        <td><span class="tag">{{ r.route }}</span></td>
+                        <td>{{ r.travel }}</td>
+                        <td class="muted">{{ r.timestamp }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="empty">No reports yet</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        const STORAGE_KEY = 'busboard_route_filter';
+
+        function applyFilter() {
+            const select = document.getElementById('route-filter');
+            const chosen = select ? select.value : '';
+            if (select) localStorage.setItem(STORAGE_KEY, chosen);
+
+            const rows = document.querySelectorAll('#reports-body tr[data-route]');
+            let visible = 0;
+            rows.forEach(row => {
+                const match = !chosen || row.dataset.route === chosen;
+                row.classList.toggle('hidden', !match);
+                if (match) visible++;
+            });
+
+            const counter = document.getElementById('filter-count');
+            if (counter) {
+                counter.textContent = chosen ? `${visible} row${visible !== 1 ? 's' : ''}` : '';
+            }
+        }
+
+        // Restore filter from localStorage on load
+        (function () {
+            const saved = localStorage.getItem(STORAGE_KEY) || '';
+            const select = document.getElementById('route-filter');
+            if (select) {
+                select.value = saved;
+                applyFilter();
+            }
+        })();
+
+        // Background AJAX polling function (updates stats & table without full page refresh)
+        async function fetchDashboardData() {
+            try {
+                const res = await fetch('/api/dashboard-data', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const data = await res.json();
+
+                // Update stat cards dynamically
+                document.getElementById('stat-total').textContent = data.stats.total_reports;
+                document.getElementById('stat-last-hour').textContent = data.stats.last_hour;
+                document.getElementById('stat-unique').textContent = data.stats.unique_users;
+                document.getElementById('stat-busiest').textContent = data.stats.busiest_route;
+
+                // Update filter dropdown options if routes changed
+                const select = document.getElementById('route-filter');
+                const currentSelection = select ? select.value : '';
+                let routeOptionsHtml = '<option value="">All routes</option>';
+                data.unique_routes.forEach(r => {
+                    routeOptionsHtml += `<option value="${r}">${r}</option>`;
+                });
+                if (select && select.innerHTML !== routeOptionsHtml) {
+                    select.innerHTML = routeOptionsHtml;
+                    select.value = currentSelection;
+                }
+
+                // Rebuild table rows seamlessly
+                const body = document.getElementById('reports-body');
+                if (data.reports.length === 0) {
+                    body.innerHTML = '<tr><td colspan="6" class="empty">No reports yet</td></tr>';
+                } else {
+                    let rowsHtml = '';
+                    data.reports.forEach(r => {
+                        rowsHtml += `
+                        <tr data-route="${r.route}">
+                            <td>${r.sender}</td>
+                            <td>${r.from_stop}</td>
+                            <td>${r.to_stop}</td>
+                            <td><span class="tag">${r.route}</span></td>
+                            <td>${r.travel}</td>
+                            <td class="muted">${r.timestamp}</td>
+                        </tr>
+                        `;
+                    });
+                    body.innerHTML = rowsHtml;
+                }
+
+                // Re-apply filter preference to newly rendered rows
+                applyFilter();
+
+                // Update last sync time indicator
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString();
+                const statusEl = document.getElementById('sync-status');
+                if (statusEl) statusEl.textContent = `Auto-updated ${timeStr}`;
+
+            } catch (err) {
+                console.warn('Dashboard live sync error:', err);
+            }
+        }
+
+        // Poll for live updates every 5 seconds (smooth background update without page reload)
+        setInterval(fetchDashboardData, 5000);
+    </script>
+</body>
+</html>

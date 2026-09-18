@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — Waitlist</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+</head>
+<body>
+    <header>
+        <a class="logo" href="/">
+            <span class="badge">BB</span>
+            BusBoard
+        </a>
+        <div class="header-nav">
+            <a class="btn" href="/dashboard">Reports</a>
+            <a class="btn" href="/waitlist-export">⬇ Export CSV</a>
+            <a class="btn" href="/waitlist-dashboard">↻ Refresh</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="page-title">Waitlist Dashboard</div>
+        <div class="page-sub">Most recent signups from the landing page</div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Waitlist Signups ({{ entries|length }})</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Contact</th>
+                        <th>Email</th>
+                        <th>Source</th>
+                        <th>Signed Up</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                    <tr>
+                        <td>{{ entry[0] if entry[0] else '-' }}</td>
+                        <td>{{ entry[1] }}</td>
+                        <td>{{ entry[2] if entry[2] else '-' }}</td>
+                        <td>{{ entry[3] }}</td>
+                        <td class="muted">{{ entry[4] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="empty">No waitlist signups yet</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+</body>
+</html>
