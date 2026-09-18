@@ -2,6 +2,7 @@
 
 import unittest
 import base64
+import json
 from unittest.mock import patch
 from src.busboard import create_app
 import src.busboard.config as config
@@ -178,6 +179,78 @@ class TestAppEndpoints(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, "text/csv")
         self.assertIn(b"Name,Contact,Email,Source,Signed Up", response.data)
+
+    def test_message_logs_dashboard_unauthorized(self):
+        response = self.client.get("/messages")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    def test_message_logs_dashboard_authorized(self):
+        response = self.client.get("/messages", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"WhatsApp Message Requests", response.data)
+
+    def test_api_message_logs_authorized(self):
+        response = self.client.get("/api/message-logs", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertIn("stats", data)
+        self.assertIn("logs", data)
+        self.assertIn("total_messages", data["stats"])
+
+    @patch("src.busboard.send_message")
+    def test_webhook_records_message_log(self, mock_send):
+        from src.busboard.database import get_message_logs
+        mock_send.return_value = {"messages": [{"id": "wamid.test.123"}]}
+
+        test_sender = "2348099887766"
+        payload = {
+            "entry": [{
+                "changes": [{
+                    "value": {
+                        "messages": [{
+                            "from": test_sender,
+                            "text": {"body": "fare ikeja cms"}
+                        }]
+                    }
+                }]
+            }]
+        }
+        response = self.client.post(
+            "/webhook",
+            data=json.dumps(payload),
+            content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        logs = get_message_logs(limit=10, search=test_sender)
+        self.assertTrue(any(l[1] == test_sender and l[3] == "fare" for l in logs))
+
+    def test_delete_message_log(self):
+        from src.busboard.database import log_message_request
+        log_id = log_message_request(
+            sender="2348000000088",
+            message_text="test delete",
+            intent="unknown",
+            reply_text="reply",
+            status="success"
+        )
+        self.assertIsNotNone(log_id)
+
+        response = self.client.post(
+            f"/messages/delete/{log_id}",
+            headers={**self.auth_headers, "Accept": "application/json"}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["id"], log_id)
+
+    def test_export_messages_csv(self):
+        response = self.client.get("/messages/export", headers=self.auth_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "text/csv")
+        self.assertIn(b"Inbound Message,Intent,Reply", response.data)
 
     def test_api_dashboard_data_authorized(self):
         response = self.client.get("/api/dashboard-data", headers=self.auth_headers)

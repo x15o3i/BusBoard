@@ -78,6 +78,26 @@ def init_db():
         )
     ''')
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS message_logs (
+            id SERIAL PRIMARY KEY,
+            sender VARCHAR(100) NOT NULL,
+            message_text TEXT,
+            intent VARCHAR(50) DEFAULT 'unrecognized',
+            reply_text TEXT,
+            status VARCHAR(50) DEFAULT 'success',
+            meta_message_id VARCHAR(255),
+            raw_payload TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE INDEX IF NOT EXISTS idx_message_logs_created_at ON message_logs(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_message_logs_sender ON message_logs(sender);
+        CREATE INDEX IF NOT EXISTS idx_message_logs_intent ON message_logs(intent);
+    ''')
+
     # Ensure email column exists on waitlist
     cursor.execute("""
         SELECT column_name FROM information_schema.columns 
@@ -449,3 +469,137 @@ def delete_user_data(sender):
     cursor.close()
     conn.close()
     return deleted
+
+
+def log_message_request(sender, message_text, intent='unrecognized', reply_text='', status='success', meta_message_id=None, raw_payload=None):
+    """Log an incoming WhatsApp message request and its corresponding reply."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    log_id = None
+    try:
+        cursor.execute(
+            """
+            INSERT INTO message_logs (sender, message_text, intent, reply_text, status, meta_message_id, raw_payload)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (sender, message_text, intent, reply_text, status, meta_message_id, raw_payload)
+        )
+        row = cursor.fetchone()
+        if row:
+            log_id = row[0]
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        print(f"Error logging message request: {e}")
+    finally:
+        cursor.close()
+        conn.close()
+    return log_id
+
+
+def get_message_logs(limit=100, offset=0, intent_filter=None, search=None):
+    """Fetch message logs with optional intent filter and search term."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    query = """
+        SELECT id, sender, message_text, intent, reply_text, status, meta_message_id, raw_payload, created_at
+        FROM message_logs
+    """
+    params = []
+    conditions = []
+    if intent_filter and intent_filter.strip().lower() != 'all':
+        conditions.append("LOWER(intent) = LOWER(%s)")
+        params.append(intent_filter.strip())
+    if search and search.strip():
+        conditions.append("(sender ILIKE %s OR message_text ILIKE %s OR reply_text ILIKE %s)")
+        search_pattern = f"%{search.strip()}%"
+        params.extend([search_pattern, search_pattern, search_pattern])
+
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+
+    query += " ORDER BY created_at DESC LIMIT %s OFFSET %s"
+    params.extend([limit, offset])
+
+    cursor.execute(query, tuple(params))
+    rows = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return rows
+
+
+def get_message_logs_stats():
+    """Return summary statistics for WhatsApp message logs."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) FROM message_logs")
+    total_messages = cursor.fetchone()[0]
+
+    one_hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    cursor.execute(
+        "SELECT COUNT(*) FROM message_logs WHERE created_at >= %s",
+        (one_hour_ago,)
+    )
+    last_hour = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(DISTINCT sender) FROM message_logs")
+    unique_senders = cursor.fetchone()[0]
+
+    cursor.execute("""
+        SELECT intent, COUNT(*) as cnt 
+        FROM message_logs 
+        GROUP BY intent 
+        ORDER BY cnt DESC 
+        LIMIT 1
+    """)
+    top_intent_row = cursor.fetchone()
+    top_intent = top_intent_row[0] if top_intent_row else "None"
+
+    # Breakdown by intent
+    cursor.execute("""
+        SELECT intent, COUNT(*) 
+        FROM message_logs 
+        GROUP BY intent 
+        ORDER BY COUNT(*) DESC
+    """)
+    intent_breakdown = dict(cursor.fetchall())
+
+    cursor.close()
+    conn.close()
+    return {
+        "total_messages": total_messages,
+        "last_hour": last_hour,
+        "unique_senders": unique_senders,
+        "top_intent": top_intent,
+        "intent_breakdown": intent_breakdown
+    }
+
+
+def delete_message_log(log_id):
+    """Delete a single message log by id."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM message_logs WHERE id = %s", (log_id,))
+    deleted = cursor.rowcount
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return deleted > 0
+
+
+def get_all_message_logs_csv():
+    """Retrieve all message logs for CSV export."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, sender, message_text, intent, reply_text, status, meta_message_id, created_at
+        FROM message_logs
+        ORDER BY created_at DESC
+    """)
+    rows = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return rows
+

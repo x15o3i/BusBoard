@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — WhatsApp Message Logs</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+</head>
+<body>
+    <header>
+        <a class="logo" href="/" title="Go to BusBoard Landing Page">
+            <span class="badge">BB</span>
+            BusBoard <span style="font-size:12px;font-weight:400;color:var(--gray-500);margin-left:4px;">Admin</span>
+        </a>
+        <div class="header-nav">
+            <a class="btn" href="/dashboard">Live Reports</a>
+            <a class="btn" href="/waitlist-dashboard">Waitlist Signups</a>
+            <a class="btn active" href="/messages">WhatsApp Logs</a>
+            <a class="btn" href="/messages/export">⬇ Export CSV</a>
+            <button class="btn" onclick="fetchMessageLogs()">↻ Sync</button>
+            <a class="btn btn-logout" href="/logout" title="Sign out">Sign Out</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="page-title">WhatsApp Message Requests</div>
+        <div class="page-sub">Inbound commuter queries, classified intents, bot responses, and Meta webhook telemetry · <span class="sync-pulse"></span><span id="sync-status">Live updates active</span></div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Messages</div>
+                <div class="stat-value" id="stat-total">{{ stats.total_messages }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Last Hour</div>
+                <div class="stat-value accent" id="stat-last-hour">{{ stats.last_hour }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unique Senders</div>
+                <div class="stat-value" id="stat-unique">{{ stats.unique_senders }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Top Intent</div>
+                <div class="stat-value" id="stat-top-intent" style="font-size:20px;letter-spacing:-0.5px">{{ stats.top_intent }}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Message Log Records (<span id="log-count">{{ logs|length }}</span>)</span>
+                <div class="filter-bar">
+                    <input type="text" id="search-input" class="search-input" placeholder="Search sender or message..." oninput="applyFilters()" aria-label="Search logs">
+                    <select id="intent-filter" aria-label="Filter by intent" onchange="applyFilters()">
+                        <option value="all">All Intents</option>
+                        <option value="boarded">Boarded Report</option>
+                        <option value="eta_query">ETA Query</option>
+                        <option value="fare">Fare Check</option>
+                        <option value="routes">Routes List</option>
+                        <option value="help">Help / Greeting</option>
+                        <option value="delete_data">Data Deletion</option>
+                        <option value="unrecognized">Unrecognized</option>
+                    </select>
+                    <span class="filter-count" id="filter-count"></span>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table id="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Sender</th>
+                            <th>Inbound Message</th>
+                            <th>Intent</th>
+                            <th>Bot Reply</th>
+                            <th>Status</th>
+                            <th>Payload</th>
+                            <th class="th-action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-body">
+                        {% for log in logs %}
+                        <tr id="log-row-{{ log.id }}" data-intent="{{ log.intent }}" data-sender="{{ log.sender }}" data-text="{{ log.message_text }}">
+                            <td class="muted">{{ log.created_at }}</td>
+                            <td><strong>{{ log.sender_masked }}</strong></td>
+                            <td class="user-name" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ log.message_text }}">{{ log.message_text }}</td>
+                            <td><span class="tag-intent tag-{{ log.intent }}">{{ log.intent }}</span></td>
+                            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="{{ log.reply_text }}">{{ log.reply_text }}</td>
+                            <td><span class="status-pill status-{{ log.status }}">{{ log.status }}</span></td>
+                            <td>
+                                <button class="btn btn-sm" onclick='viewPayload({{ log.raw_payload|tojson|safe }})' title="Inspect raw webhook JSON payload">{ } JSON</button>
+                            </td>
+                            <td class="td-action">
+                                <button class="btn btn-danger btn-sm" onclick="deleteLog({{ log.id }}, '{{ log.sender }}')">Delete</button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="8" class="empty">No WhatsApp message logs recorded yet</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Raw JSON Payload Modal -->
+    <div id="payload-modal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title">Raw Webhook JSON Payload</span>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <pre id="modal-code" class="code-viewer"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function applyFilters() {
+            const intentSelect = document.getElementById('intent-filter');
+            const chosenIntent = intentSelect ? intentSelect.value.toLowerCase() : 'all';
+            const searchInput = document.getElementById('search-input');
+            const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+            const rows = document.querySelectorAll('#logs-body tr[data-intent]');
+            let visible = 0;
+            rows.forEach(row => {
+                const intentMatch = chosenIntent === 'all' || row.dataset.intent.toLowerCase() === chosenIntent;
+                const textContent = ((row.dataset.sender || '') + ' ' + (row.dataset.text || '')).toLowerCase();
+                const searchMatch = !query || textContent.includes(query);
+
+                const match = intentMatch && searchMatch;
+                row.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+
+            const counter = document.getElementById('filter-count');
+            if (counter) {
+                if (chosenIntent !== 'all' || query) {
+                    counter.textContent = `${visible} match${visible !== 1 ? 'es' : ''}`;
+                } else {
+                    counter.textContent = '';
+                }
+            }
+        }
+
+        function viewPayload(raw) {
+            let formatted = '';
+            try {
+                const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                formatted = JSON.stringify(obj, null, 2);
+            } catch (e) {
+                formatted = String(raw);
+            }
+            document.getElementById('modal-code').textContent = formatted;
+            document.getElementById('payload-modal').classList.add('open');
+        }
+
+        function closeModal() {
+            document.getElementById('payload-modal').classList.remove('open');
+        }
+
+        function closeModalOnBackdrop(e) {
+            if (e.target === document.getElementById('payload-modal')) {
+                closeModal();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        async function deleteLog(id, sender) {
+            if (!confirm(`Delete message log #${id} from ${sender}?`)) return;
+
+            try {
+                const res = await fetch(`/messages/delete/${id}`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    const row = document.getElementById(`log-row-${id}`);
+                    if (row) {
+                        row.style.transition = 'opacity 0.25s, transform 0.25s';
+                        row.style.opacity = '0';
+                        row.style.transform = 'translateX(10px)';
+                        setTimeout(() => {
+                            row.remove();
+                            const countEl = document.getElementById('log-count');
+                            if (countEl) {
+                                const curr = parseInt(countEl.textContent, 10);
+                                if (!isNaN(curr) && curr > 0) countEl.textContent = curr - 1;
+                            }
+                            const tbody = document.getElementById('logs-body');
+                            if (tbody && tbody.children.length === 0) {
+                                tbody.innerHTML = '<tr><td colspan="8" class="empty">No WhatsApp message logs recorded yet</td></tr>';
+                            }
+                        }, 250);
+                    }
+                } else {
+                    alert(data.error || 'Failed to delete message log');
+                }
+            } catch (err) {
+                alert('Network error while deleting log entry.');
+            }
+        }
+
+        async function fetchMessageLogs() {
+            try {
+                const res = await fetch('/api/message-logs', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const data = await res.json();
+
+                // Update stat cards
+                document.getElementById('stat-total').textContent = data.stats.total_messages;
+                document.getElementById('stat-last-hour').textContent = data.stats.last_hour;
+                document.getElementById('stat-unique').textContent = data.stats.unique_senders;
+                document.getElementById('stat-top-intent').textContent = data.stats.top_intent;
+                document.getElementById('log-count').textContent = data.logs.length;
+
+                // Re-render rows seamlessly
+                const tbody = document.getElementById('logs-body');
+                if (data.logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="empty">No WhatsApp message logs recorded yet</td></tr>';
+                } else {
+                    let rowsHtml = '';
+                    data.logs.forEach(log => {
+                        const payloadJsonStr = JSON.stringify(log.raw_payload);
+                        rowsHtml += `
+                        <tr id="log-row-${log.id}" data-intent="${log.intent}" data-sender="${log.sender}" data-text="${log.message_text}">
+                            <td class="muted">${log.created_at}</td>
+                            <td><strong>${log.sender_masked}</strong></td>
+                            <td class="user-name" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${log.message_text}">${log.message_text}</td>
+                            <td><span class="tag-intent tag-${log.intent}">${log.intent}</span></td>
+                            <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="${log.reply_text}">${log.reply_text}</td>
+                            <td><span class="status-pill status-${log.status}">${log.status}</span></td>
+                            <td>
+                                <button class="btn btn-sm" onclick='viewPayload(${payloadJsonStr})' title="Inspect raw webhook JSON payload">{ } JSON</button>
+                            </td>
+                            <td class="td-action">
+                                <button class="btn btn-danger btn-sm" onclick="deleteLog(${log.id}, '${log.sender}')">Delete</button>
+                            </td>
+                        </tr>
+                        `;
+                    });
+                    tbody.innerHTML = rowsHtml;
+                }
+
+                applyFilters();
+
+                const now = new Date();
+                const statusEl = document.getElementById('sync-status');
+                if (statusEl) statusEl.textContent = `Auto-updated ${now.toLocaleTimeString()}`;
+            } catch (err) {
+                console.warn('Live sync error:', err);
+            }
+        }
+
+        // Live auto-refresh polling every 6 seconds
+        setInterval(fetchMessageLogs, 6000);
+    </script>
+</body>
+</html>

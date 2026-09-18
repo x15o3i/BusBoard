@@ -328,6 +328,33 @@ def get_new_user_welcome():
     )
 
 
+def classify_intent(text):
+    """Classify the user's intent based on the message text."""
+    if not text or not str(text).strip():
+        return "unknown"
+
+    raw_lower = str(text).strip().lower()
+    parts = raw_lower.split()
+
+    if not parts:
+        return "unknown"
+
+    if raw_lower in ("hi", "hello", "hey", "start", "menu", "info", "help"):
+        return "help"
+    elif parts[0] == "boarded":
+        return "boarded"
+    elif parts[0] == "fare":
+        return "fare"
+    elif parts[0] in ("routes", "route"):
+        return "routes"
+    elif raw_lower in ("delete my data", "delete data", "delete"):
+        return "delete_data"
+    elif len(parts) >= 2:
+        return "eta_query"
+    else:
+        return "unrecognized"
+
+
 def process_message(sender, text):
     parts = text.strip().lower().split()
     raw_lower = text.strip().lower()

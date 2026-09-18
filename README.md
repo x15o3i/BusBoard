@@ -70,6 +70,7 @@ BusBoard/
 │   ├── login.html             # Dedicated admin login page
 │   ├── dashboard.html         # Live bus tracking admin dashboard
 │   ├── waitlist_dashboard.html# Waitlist admin dashboard
+│   ├── message_logs.html      # WhatsApp message requests log dashboard
 │   ├── privacy.html           # Meta privacy policy
 │   └── delete_data.html       # Meta data deletion instructions
 ├── tests/                     # Automated test suite
@@ -181,6 +182,7 @@ BusBoard provides password-protected administrative interfaces:
 - **Login**: `http://127.0.0.1:5000/login` — Session-based authentication portal using credentials defined in `.env` (`ADMIN_USERNAME` / `ADMIN_PASSWORD`).
 - **Live Reports Tracker**: `http://127.0.0.1:5000/dashboard` — Real-time bus crowd and movement monitor with auto-refreshing AJAX polling.
 - **Waitlist Management**: `http://127.0.0.1:5000/waitlist-dashboard` — Commuter signup records, CSV export, and entry deletion capabilities.
+- **WhatsApp Message Request Logs**: `http://127.0.0.1:5000/messages` — Real-time telemetry log collection capturing incoming commuter requests, classified intents, bot responses, Meta delivery statuses, raw webhook JSON payloads, and CSV exports.
 - **Logout**: `http://127.0.0.1:5000/logout` — Destroys active admin session.
 
 > **Note**: Both session-based browser logins and HTTP Basic Auth headers (for automated scripts/tests) are fully supported.

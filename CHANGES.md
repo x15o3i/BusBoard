@@ -6,6 +6,26 @@ This document tracks all changes, refactorings, structural evolutions, and archi
 
 ## [Current] — September 2026
 
+### Milestone: WhatsApp Message Request Log Collection Dashboard
+- **Database Schema Migration (`message_logs`)**:
+  - Added `message_logs` table with fields `id`, `sender`, `message_text`, `intent`, `reply_text`, `status`, `meta_message_id`, `raw_payload`, and `created_at`.
+  - Added performance indexes on `created_at DESC`, `sender`, and `intent`.
+  - Implemented data access queries in [`src/busboard/database.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/database.py): `log_message_request`, `get_message_logs`, `get_message_logs_stats`, `delete_message_log`, and `get_all_message_logs_csv`.
+- **Intent Classification & Webhook Instrumentation**:
+  - Implemented `classify_intent()` in [`src/busboard/bot.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/bot.py) categorizing requests into `boarded`, `eta_query`, `fare`, `routes`, `help`, `delete_data`, and `unrecognized`.
+  - Instrumented `POST /webhook` in [`src/busboard/__init__.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/__init__.py) to capture every inbound commuter request, intent, bot reply, Meta delivery response, and raw JSON payload defensively without blocking webhook handshakes.
+- **Dedicated Admin Dashboard (`/messages` & `/message-logs`)**:
+  - Created [`templates/message_logs.html`](file:///home/th3mw/DEV/BusBoard/templates/message_logs.html) with real-time stat cards (Total Messages, Last Hour, Unique Senders, Top Intent).
+  - Added real-time search by phone number or keyword, and filter by intent category.
+  - Added interactive raw Webhook JSON modal inspector (`{ } JSON`).
+  - Added asynchronous entry deletion (`POST /messages/delete/<id>`) and CSV export (`GET /messages/export`).
+  - Integrated 6-second live polling (`GET /api/message-logs`) for real-time log collection.
+  - Added `WhatsApp Logs` navigation tab to [`templates/dashboard.html`](file:///home/th3mw/DEV/BusBoard/templates/dashboard.html) and [`templates/waitlist_dashboard.html`](file:///home/th3mw/DEV/BusBoard/templates/waitlist_dashboard.html).
+- **Test Suite Expansion**:
+  - Added 5 integration tests in [`tests/test_app.py`](file:///home/th3mw/DEV/BusBoard/tests/test_app.py) covering message log dashboard, API, webhook logging, deletion, and CSV export.
+
+---
+
 ### Milestone: Dashboard Enhancements, Dedicated Login Page & Waitlist Deletion
 - **Dedicated `/login` Page**:
   - Implemented [`templates/login.html`](file:///home/th3mw/DEV/BusBoard/templates/login.html) styled with BusBoard's design palette (`--blue-900`, `Space Grotesk`, `BB` brand badge).

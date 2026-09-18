@@ -3,6 +3,7 @@
 import os
 import io
 import csv
+import json
 from functools import wraps
 from flask import (
     Flask, request, jsonify, render_template, send_from_directory,
@@ -11,19 +12,23 @@ from flask import (
 
 try:
     from . import config
-    from .bot import parse_message, process_message, send_message
+    from .bot import parse_message, process_message, send_message, classify_intent
     from .database import (
         init_db, seed_routes,
         add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
-        get_all_reports, get_stats
+        get_all_reports, get_stats,
+        log_message_request, get_message_logs, get_message_logs_stats,
+        delete_message_log, get_all_message_logs_csv
     )
 except ImportError:
     import config
-    from bot import parse_message, process_message, send_message
+    from bot import parse_message, process_message, send_message, classify_intent
     from database import (
         init_db, seed_routes,
         add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
-        get_all_reports, get_stats
+        get_all_reports, get_stats,
+        log_message_request, get_message_logs, get_message_logs_stats,
+        delete_message_log, get_all_message_logs_csv
     )
 
 
@@ -177,7 +182,7 @@ def create_app():
     @app.route("/webhook", methods=["POST"])
     def receive_message():
         """Receive and process incoming messages from WhatsApp."""
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         print(f"[DEBUG] Webhook payload: {data}")
         print(f"[DEBUG] Using PHONE_NUMBER_ID: {config.PHONE_NUMBER_ID}")
         print(f"[DEBUG] ACCESS_TOKEN prefix: {config.ACCESS_TOKEN[:20] if config.ACCESS_TOKEN else 'NONE'}...")
@@ -185,9 +190,44 @@ def create_app():
 
         if sender and text:
             print(f"[DEBUG] Processing from {sender}: '{text}'")
-            reply = process_message(sender, text)
-            res = send_message(sender, reply)
-            print(f"[DEBUG] Meta API response: {res}")
+            intent = classify_intent(text)
+            reply = ""
+            status = "success"
+            meta_msg_id = None
+
+            try:
+                reply = process_message(sender, text)
+                res = send_message(sender, reply)
+                print(f"[DEBUG] Meta API response: {res}")
+                if isinstance(res, dict):
+                    if "messages" in res and res["messages"]:
+                        meta_msg_id = res["messages"][0].get("id")
+                    if res.get("error"):
+                        status = "meta_error"
+                else:
+                    status = "meta_error"
+            except Exception as e:
+                print(f"[ERROR] Failed processing message from {sender}: {e}")
+                reply = f"Error processing message: {e}"
+                status = "error"
+
+            try:
+                raw_payload_str = json.dumps(data)
+            except Exception:
+                raw_payload_str = str(data)
+
+            try:
+                log_message_request(
+                    sender=sender,
+                    message_text=text,
+                    intent=intent,
+                    reply_text=reply,
+                    status=status,
+                    meta_message_id=meta_msg_id,
+                    raw_payload=raw_payload_str
+                )
+            except Exception as db_err:
+                print(f"[ERROR] Failed saving message log to database: {db_err}")
 
         return jsonify({"status": "ok"}), 200
 
@@ -312,6 +352,108 @@ def create_app():
             output,
             mimetype="text/csv",
             headers={"Content-Disposition": "attachment; filename=busboard_waitlist.csv"}
+        )
+
+    # ── WhatsApp Message Logs Endpoints ───────────────────────────
+
+    @app.route("/messages")
+    @app.route("/message-logs")
+    @requires_auth
+    def message_logs():
+        intent_filter = request.args.get("intent") or "all"
+        search = request.args.get("q") or ""
+        logs = get_message_logs(limit=200, intent_filter=intent_filter, search=search)
+        stats = get_message_logs_stats()
+
+        formatted_logs = []
+        for row in logs:
+            log_id, sender, message_text, intent, reply_text, status, meta_message_id, raw_payload, created_at = row
+            masked = sender[:4] + "****" + sender[-2:] if len(sender) >= 6 else sender
+            formatted_logs.append({
+                "id": log_id,
+                "sender": sender,
+                "sender_masked": masked,
+                "message_text": message_text,
+                "intent": intent or "unrecognized",
+                "reply_text": reply_text or "",
+                "status": status or "received",
+                "meta_message_id": meta_message_id or "—",
+                "raw_payload": raw_payload or "{}",
+                "created_at": str(created_at)[:19] if created_at else "—"
+            })
+
+        return render_template(
+            "message_logs.html",
+            logs=formatted_logs,
+            stats=stats,
+            current_intent=intent_filter,
+            search_query=search
+        )
+
+    @app.route("/api/message-logs")
+    @requires_auth
+    def api_message_logs():
+        intent_filter = request.args.get("intent") or "all"
+        search = request.args.get("q") or ""
+        logs = get_message_logs(limit=200, intent_filter=intent_filter, search=search)
+        stats = get_message_logs_stats()
+
+        formatted_logs = []
+        for row in logs:
+            log_id, sender, message_text, intent, reply_text, status, meta_message_id, raw_payload, created_at = row
+            masked = sender[:4] + "****" + sender[-2:] if len(sender) >= 6 else sender
+            formatted_logs.append({
+                "id": log_id,
+                "sender": sender,
+                "sender_masked": masked,
+                "message_text": message_text,
+                "intent": intent or "unrecognized",
+                "reply_text": reply_text or "",
+                "status": status or "received",
+                "meta_message_id": meta_message_id or "—",
+                "raw_payload": raw_payload or "{}",
+                "created_at": str(created_at)[:19] if created_at else "—"
+            })
+
+        return jsonify({
+            "stats": stats,
+            "logs": formatted_logs
+        })
+
+    @app.route("/messages/delete/<int:log_id>", methods=["POST"])
+    @requires_auth
+    def delete_message_log_route(log_id):
+        deleted = delete_message_log(log_id)
+        if request.headers.get("Accept") == "application/json" or request.is_json:
+            return jsonify({"ok": deleted, "id": log_id}), 200 if deleted else 404
+        return redirect(url_for("message_logs"))
+
+    @app.route("/messages/export")
+    @requires_auth
+    def export_messages_csv():
+        rows = get_all_message_logs_csv()
+        si = io.StringIO()
+        cw = csv.writer(si)
+        cw.writerow(["ID", "Sender", "Inbound Message", "Intent", "Reply", "Status", "Meta Message ID", "Timestamp"])
+        for r in rows:
+            cw.writerow([
+                r[0],
+                r[1],
+                r[2],
+                r[3],
+                r[4],
+                r[5],
+                r[6],
+                str(r[7])[:19] if r[7] else ""
+            ])
+
+        output = si.getvalue()
+        si.close()
+
+        return Response(
+            output,
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=busboard_wa_messages.csv"}
         )
 
     return app
