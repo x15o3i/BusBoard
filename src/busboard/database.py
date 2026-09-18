@@ -11,30 +11,123 @@ except ImportError:
     import config
 
 
+import sqlite3
+import re
+
+class SQLiteCursorWrapper:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self._last_id = None
+
+    def execute(self, query, params=None):
+        q = query
+        # Adapt SQL syntax for SQLite
+        q = re.sub(r'(?<!%)(%s)', '?', q)
+        q = q.replace('%%', '%')
+        q = q.replace('SERIAL PRIMARY KEY', 'INTEGER PRIMARY KEY AUTOINCREMENT')
+        q = q.replace('TIMESTAMP DEFAULT CURRENT_TIMESTAMP', 'DATETIME DEFAULT CURRENT_TIMESTAMP')
+        q = q.replace('ON CONFLICT (sender) DO NOTHING', '')
+        q = q.replace('ILIKE', 'LIKE')
+
+        # Handle information_schema query in init_db
+        if 'information_schema.columns' in q:
+            self._cursor.execute("PRAGMA table_info(waitlist)")
+            cols = [row[1] for row in self._cursor.fetchall()]
+            if 'email' in cols:
+                self._fake_row = ('email',)
+            else:
+                self._fake_row = None
+            return self
+
+        # Handle RETURNING id
+        if 'RETURNING id' in q:
+            q = q.replace('RETURNING id', '')
+            if params is not None:
+                self._cursor.execute(q, params)
+            else:
+                self._cursor.execute(q)
+            self._last_id = self._cursor.lastrowid
+            return self
+
+        if params is not None:
+            return self._cursor.execute(q, params)
+        return self._cursor.execute(q)
+
+    def executemany(self, query, seq_of_params):
+        q = re.sub(r'(?<!%)(%s)', '?', query)
+        q = q.replace('%%', '%')
+        return self._cursor.executemany(q, seq_of_params)
+
+    def fetchone(self):
+        if hasattr(self, '_fake_row'):
+            r = self._fake_row
+            del self._fake_row
+            return r
+        if self._last_id is not None:
+            lid = self._last_id
+            self._last_id = None
+            return (lid,)
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    def close(self):
+        return self._cursor.close()
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+
+class SQLiteConnectionWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def cursor(self):
+        return SQLiteCursorWrapper(self._conn.cursor())
+
+    def commit(self):
+        return self._conn.commit()
+
+    def rollback(self):
+        return self._conn.rollback()
+
+    def close(self):
+        return self._conn.close()
+
+
+_fallback_logged = False
+
+
 def get_connection():
-    """Return a PostgreSQL connection using DATABASE_URL."""
+    """Return a PostgreSQL connection using DATABASE_URL, or SQLite connection as fallback."""
+    global _fallback_logged
     db_url = config.DATABASE_URL
-    if not db_url or not db_url.strip():
-        raise ValueError(
-            "DATABASE_URL environment variable is not configured. "
-            "Please configure your Neon DB / PostgreSQL connection string."
-        )
+    if db_url and db_url.strip():
+        db_url_str = db_url.strip().strip("'\"")
+        if db_url_str.startswith("postgres://"):
+            db_url_str = "postgresql://" + db_url_str[len("postgres://"):]
 
-    db_url_str = db_url.strip().strip("'\"")
-    if db_url_str.startswith("postgres://"):
-        db_url_str = "postgresql://" + db_url_str[len("postgres://"):]
+        # Remove unsupported channel_binding parameter if present (Neon default URL query param)
+        parsed = urlparse(db_url_str)
+        if "channel_binding=" in parsed.query:
+            qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
+            db_url_str = urlunparse(parsed._replace(query="&".join(qs)))
 
-    # Remove unsupported channel_binding parameter if present (Neon default URL query param)
-    parsed = urlparse(db_url_str)
-    if "channel_binding=" in parsed.query:
-        qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
-        db_url_str = urlunparse(parsed._replace(query="&".join(qs)))
+        try:
+            return psycopg2.connect(db_url_str, connect_timeout=5)
+        except Exception as e:
+            if not _fallback_logged:
+                print(f"[Notice] PostgreSQL connection unavailable ({e}). Using local SQLite database.")
+                _fallback_logged = True
+            return SQLiteConnectionWrapper(sqlite3.connect("busboard.db"))
 
-    return psycopg2.connect(db_url_str, connect_timeout=10)
+    return SQLiteConnectionWrapper(sqlite3.connect("busboard.db"))
 
 
 def init_db():
-    """Initialize required PostgreSQL tables and schemas."""
+    """Initialize required PostgreSQL tables and schemas (or SQLite tables)."""
     conn = get_connection()
     cursor = conn.cursor()
 
@@ -92,11 +185,12 @@ def init_db():
         )
     ''')
 
-    cursor.execute('''
-        CREATE INDEX IF NOT EXISTS idx_message_logs_created_at ON message_logs(created_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_message_logs_sender ON message_logs(sender);
-        CREATE INDEX IF NOT EXISTS idx_message_logs_intent ON message_logs(intent);
-    ''')
+    try:
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_message_logs_created_at ON message_logs(created_at DESC)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_message_logs_sender ON message_logs(sender)')
+        cursor.execute('CREATE INDEX IF NOT EXISTS idx_message_logs_intent ON message_logs(intent)')
+    except Exception:
+        pass
 
     # Ensure email column exists on waitlist
     cursor.execute("""
@@ -104,7 +198,10 @@ def init_db():
         WHERE table_name = 'waitlist' AND column_name = 'email'
     """)
     if not cursor.fetchone():
-        cursor.execute("ALTER TABLE waitlist ADD COLUMN email VARCHAR(255)")
+        try:
+            cursor.execute("ALTER TABLE waitlist ADD COLUMN email VARCHAR(255)")
+        except Exception:
+            pass
 
     conn.commit()
     cursor.close()

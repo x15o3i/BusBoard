@@ -12,7 +12,8 @@ env.bak/
 venv.bak/
 
 # Environment variables and secrets
-config.py
+/config.py
+!src/busboard/config.py
 .env
 
 # Database
