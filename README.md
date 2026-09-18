@@ -1,93 +1,195 @@
 # BusBoard
 
-**BusBoard** is a crowdsourced BRT bus tracking application built for commuters in Lagos. By leveraging the WhatsApp Business API, users can report bus locations and request estimated arrival times directly from WhatsApp.
+**BusBoard** is a crowdsourced, WhatsApp-based bus arrival estimation and fare inquiry platform tailored for Lagos BRT (Bus Rapid Transit) commuters.
 
-The project features a lightweight Flask backend, a modern landing page, and secure admin dashboards to monitor live routes and waitlist signups.
+By turning passengers on buses into live sensors, commuters can report when they board a bus, and waiting riders receive calculated arrival times (ETAs) and fares directly in WhatsApp — with zero app installation, zero account setup, and zero GPS hardware on buses.
 
-## Features
+---
 
-- **WhatsApp Bot Integration**: Users report when they board a bus and ask for wait times entirely through WhatsApp.
-- **Real-time Routing**: Uses the OpenRouteService (ORS) API to calculate accurate travel times between stops.
-- **Modern Landing Page**: A responsive, beautifully designed landing page to onboard users and collect waitlist signups.
-- **Admin Dashboards**:
-  - `/dashboard`: Real-time view of all bus reports across routes with auto-refresh.
-  - `/waitlist-dashboard`: Tracks new signups from the landing page.
-- **Secure Access**: Dashboards are protected by HTTP Basic Authentication.
-- **Lightweight Backend**: Built on Flask with a simple SQLite database (easily swappable to Supabase for production).
+## Key Features
+
+- **WhatsApp Conversational Bot**:
+  - `boarded [stop] [destination]`: Log a bus boarding, look up next stop ETA, and update crowdsourced positions.
+  - `[stop] [destination]`: Query live arrival times (shows closest and second-closest buses en route).
+  - `fare [stop] [destination]`: Instant naira fare estimation based on stop distance.
+  - `routes`: Formatted listing of all active routes and corridor stops.
+  - `help` / `hi`: Interactive onboarding guide and command reference.
+  - `delete my data`: Self-service user data and report deletion for Meta privacy compliance.
+- **Real-Time Routing**: Integrates with the **OpenRouteService (ORS) API** for driving travel times between corridor stops.
+- **Lagos Peak-Hour Intelligence**: Detects Lagos West Africa Time (WAT) weekday rush hours (06:30–09:00 & 16:30–19:30) and automatically appends delay warnings to ETAs.
+- **15-Minute Data Freshness Window**: Strictly excludes reports older than 15 minutes to guarantee accuracy.
+- **Modern Landing Page**: Responsive landing page with animated departure reels, FAQ accordions, and waitlist registration.
+- **Admin Dashboards (HTTP Basic Auth)**:
+  - `/dashboard`: Real-time view of all bus reports across routes with dynamic 5-second polling and client-side route filtering.
+  - `/waitlist-dashboard`: Admin view of early access signups.
+  - `/waitlist-export`: Instant CSV export of waitlist registrations.
+- **Cloud Database**: Powered exclusively by **PostgreSQL (Neon DB)** with connection pooling and schema migrations.
+
+---
 
 ## Tech Stack
 
-- **Backend:** Python, Flask
-- **Frontend:** HTML5, Vanilla CSS (CSS Variables), Vanilla JavaScript
-- **Database:** SQLite (`database.py`)
-- **APIs:** WhatsApp Business API, OpenRouteService API
+- **Backend**: Python 3.10+, Flask
+- **Database**: PostgreSQL (Neon DB) via `psycopg2-binary`
+- **Frontend**: Vanilla HTML5, CSS3 (variables, grid/flexbox), Vanilla JavaScript (Intersection Observer, asynchronous polling)
+- **External APIs**: Meta WhatsApp Cloud API (Graph API v18.0), OpenRouteService Driving Directions API
+- **Package Managers**: `uv` (Python), `bun` / `pnpm` (Node tooling)
+
+---
 
 ## Project Structure
 
 ```text
 BusBoard/
-├── app.py           # Main Flask application and routing
-├── bot.py           # WhatsApp bot message parsing and handling logic
-├── database.py      # SQLite database schema and queries
-├── config.py        # Environment variables and secrets (Not committed)
-├── index.html       # Landing page HTML
-├── style.css        # Landing page styles
-├── main.js          # Landing page interactivity (Smooth scroll, FAQ, Form submission)
-└── dashboard.css    # Shared styles for the admin/waitlist dashboards
+├── api/
+│   └── index.py               # Vercel serverless entrypoint
+├── docs/                      # Architecture, PRD, and pitch specifications
+│   ├── BusBoard_PRD.md
+│   ├── BusBoard_Full_Project_Spec.md
+│   └── ...
+├── scripts/                   # Route seeding, pitch deck, and PDF utility scripts
+│   ├── setup_routes.py        # Seed route durations via ORS
+│   ├── generate_docx.py       # Pitch deck DOCX generator
+│   ├── generate_pdf.py        # PDF documentation generator
+│   ├── deck.js                # PPTX presentation generator
+│   └── slides.js              # Slide generator
+├── src/
+│   └── busboard/              # Core application package
+│       ├── __init__.py        # App factory & route definitions
+│       ├── bot.py             # WhatsApp conversational engine & ORS client
+│       ├── database.py        # PostgreSQL (Neon DB) persistence layer
+│       └── config.py          # Configuration loader & defaults
+├── static/                    # Frontend static assets
+│   ├── css/
+│   │   ├── style.css          # Landing page styles
+│   │   └── dashboard.css      # Shared dashboard styles
+│   └── js/
+│       └── main.js            # Landing page interactivity
+├── templates/                 # Modular Jinja2 HTML templates
+│   ├── index.html             # Landing page
+│   ├── dashboard.html         # Live bus tracking admin dashboard
+│   ├── waitlist_dashboard.html# Waitlist admin dashboard
+│   ├── privacy.html           # Meta privacy policy
+│   └── delete_data.html       # Meta data deletion instructions
+├── tests/                     # Automated test suite
+│   ├── __init__.py
+│   ├── test_bot.py            # Unit tests for bot parsing, routing & math
+│   └── test_app.py            # Integration tests for Flask endpoints & auth
+├── .env.example
+├── .gitignore
+├── app.py                     # Root application entrypoint (Gunicorn / Vercel / dev)
+├── config.py                  # Root proxy to src.busboard.config
+├── package.json               # Node dependencies & deck scripts
+├── Procfile                   # Gunicorn Procfile (web: gunicorn app:app)
+├── requirements.txt           # Python dependencies
+└── vercel.json                # Vercel serverless configuration
 ```
 
-## Prerequisites
-
-- Python 3.8+
-- A WhatsApp Business API account
-- An OpenRouteService API key
+---
 
 ## Setup Instructions
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/x15o3i/BusBoard.git
-   cd BusBoard
-   ```
+### 1. Prerequisites
+- Python 3.10+ (recommended: [`uv`](https://github.com/astral-sh/uv))
+- PostgreSQL database (e.g. [Neon DB](https://neon.tech/))
+- Meta WhatsApp Business Cloud API credentials
+- OpenRouteService API key
 
-2. **Install dependencies**
-   ```bash
-   pip install flask requests
-   ```
-   *(If you switch back to Supabase, install `supabase` as well).*
+### 2. Installation
+Clone the repository and install dependencies with `uv`:
+```bash
+git clone https://github.com/x15o3i/BusBoard.git
+cd BusBoard
 
-3. **Configure the environment**
-   Create a `config.py` file in the root directory with the following variables:
-   ```python
-   # WhatsApp API credentials
-   ACCESS_TOKEN = "your_whatsapp_access_token"
-   PHONE_NUMBER_ID = "your_whatsapp_phone_number_id"
-   VERIFY_TOKEN = "your_custom_webhook_verify_token"
-   
-   # OpenRouteService
-   ORS_API_KEY = "your_ors_api_key"
-   
-   # Admin Dashboard Auth
-   ADMIN_USERNAME = "admin"
-   ADMIN_PASSWORD = "your_secure_password"
-   ```
+# Install Python dependencies using uv
+uv pip install -r requirements.txt
+```
 
-4. **Run the Flask server**
-   ```bash
-   python app.py
-   ```
-   The server will start on `http://127.0.0.1:5000`.
+### 3. Configuration
+Copy `.env.example` to `.env` and fill in your credentials:
+```bash
+cp .env.example .env
+```
 
-5. **Expose the Webhook (Local Development)**
-   Use ngrok to expose your local server to the internet so WhatsApp can reach your webhook:
-   ```bash
-   ngrok http 5000
-   ```
-   *Set your WhatsApp webhook URL to `https://<your-ngrok-domain>/webhook`.*
+```ini
+# PostgreSQL (Neon DB) URL
+DATABASE_URL=postgresql://user:password@ep-xyz.region.aws.neon.tech/busboard?sslmode=require
 
-## Deployment Note
+# WhatsApp Cloud API credentials
+ACCESS_TOKEN=your_whatsapp_access_token
+PHONE_NUMBER_ID=your_phone_number_id
+VERIFY_TOKEN=busboard_verify_token
 
-If deploying to a cloud provider with an ephemeral or read-only filesystem (like Vercel, Heroku, or Render's free tier), the default SQLite `busboard.db` will not persist data. You will need to switch the `database.py` implementation to a cloud database (like Supabase or PostgreSQL) for live production use.
+# OpenRouteService API Key
+ORS_API_KEY=your_ors_api_key
+
+# Admin Dashboard Auth
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=your_secure_password
+```
+
+### 4. Database Setup & Seeding
+The database schema (`routes`, `reports`, `waitlist`, `users`) is automatically verified and initialized on startup.
+
+To recalculate and seed live travel times from OpenRouteService for all Lagos corridors:
+```bash
+uv run python scripts/setup_routes.py
+```
+
+### 5. Running the Application
+
+Start the Flask application:
+```bash
+uv run python app.py
+```
+The server will start on `http://127.0.0.1:5000`.
+
+To run with Gunicorn in production:
+```bash
+uv run gunicorn app:app
+```
+
+---
+
+## Running the Automated Test Suite
+
+BusBoard includes a comprehensive automated test suite in `tests/` covering bot message parsing, ETA position extrapolation, fare calculations, peak hour detection, webhook handshakes, and authenticated dashboards:
+
+```bash
+uv run python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+---
+
+## Webhook & Tunneling (Local Development)
+
+Expose your local development server to WhatsApp using ngrok:
+```bash
+ngrok http 5000
+```
+Configure your webhook URL in the Meta App Dashboard:
+`https://<your-ngrok-subdomain>.ngrok-free.dev/webhook`
+Set the Verify Token to match `VERIFY_TOKEN` in your `.env`.
+
+---
+
+## Meta App Review & Compliance Pages
+
+- **Privacy Policy**: `http://127.0.0.1:5000/privacy`
+- **Data Deletion Instructions**: `http://127.0.0.1:5000/delete-data`
+- **In-Chat Data Deletion**: Commuters can send `delete my data` to permanently purge their reports and user records.
+
+---
+
+## Presentation & Pitch Deck Generation
+
+Generate the investor pitch presentation using Node.js:
+```bash
+bun run deck     # Generates PPTX pitch deck
+bun run slides   # Generates alternative slide variations
+```
+
+---
 
 ## License
 

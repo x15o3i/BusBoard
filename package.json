@@ -1,4 +1,11 @@
 {
+  "name": "busboard",
+  "version": "1.0.0",
+  "description": "Crowdsourced bus arrival tracking on WhatsApp for Lagos BRT",
+  "scripts": {
+    "deck": "node scripts/deck.js",
+    "slides": "node scripts/slides.js"
+  },
   "dependencies": {
     "googleapis": "^173.0.0",
     "pptxgenjs": "^4.0.1"

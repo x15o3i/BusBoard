@@ -1,7 +1,8 @@
 """Convert BusBoard pitch deck PDF content into a formatted DOCX document."""
 
 import sys
-sys.path.insert(0, r'c:\Users\Fulfilled\dev\BusBoard\.venv\Lib\site-packages')
+import os
+
 
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor, Cm
