@@ -1,0 +1,439 @@
+"""PostgreSQL / Neon DB database layer for BusBoard."""
+
+import os
+from datetime import datetime, timezone, timedelta
+from urllib.parse import urlparse, urlunparse
+import psycopg2
+
+try:
+    from . import config
+except ImportError:
+    import config
+
+
+def get_connection():
+    """Return a PostgreSQL connection using DATABASE_URL."""
+    db_url = config.DATABASE_URL
+    if not db_url or not db_url.strip():
+        raise ValueError(
+            "DATABASE_URL environment variable is not configured. "
+            "Please configure your Neon DB / PostgreSQL connection string."
+        )
+
+    db_url_str = db_url.strip().strip("'\"")
+    if db_url_str.startswith("postgres://"):
+        db_url_str = "postgresql://" + db_url_str[len("postgres://"):]
+
+    # Remove unsupported channel_binding parameter if present (Neon default URL query param)
+    parsed = urlparse(db_url_str)
+    if "channel_binding=" in parsed.query:
+        qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
+        db_url_str = urlunparse(parsed._replace(query="&".join(qs)))
+
+    return psycopg2.connect(db_url_str, connect_timeout=10)
+
+
+def init_db():
+    """Initialize required PostgreSQL tables and schemas."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS routes (
+            id SERIAL PRIMARY KEY,
+            stop_name VARCHAR(100) NOT NULL,
+            route VARCHAR(100) NOT NULL,
+            order_index INTEGER NOT NULL,
+            minutes_from_start INTEGER NOT NULL
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS reports (
+            id SERIAL PRIMARY KEY,
+            sender VARCHAR(100) NOT NULL,
+            from_stop VARCHAR(100) NOT NULL,
+            to_stop VARCHAR(100) NOT NULL,
+            route VARCHAR(100) NOT NULL,
+            travel_minutes INTEGER,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS waitlist (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(255),
+            contact VARCHAR(255) NOT NULL,
+            email VARCHAR(255),
+            source VARCHAR(100),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS users (
+            sender VARCHAR(100) PRIMARY KEY,
+            first_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Ensure email column exists on waitlist
+    cursor.execute("""
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = 'waitlist' AND column_name = 'email'
+    """)
+    if not cursor.fetchone():
+        cursor.execute("ALTER TABLE waitlist ADD COLUMN email VARCHAR(255)")
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def seed_routes():
+    """Seed initial routes if table is empty."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) FROM routes")
+    row = cursor.fetchone()
+    if row and row[0] > 0:
+        cursor.close()
+        conn.close()
+        return
+
+    stops = [
+        ("Ojuelegba", "CMS", 0, 0),
+        ("National Theatre", "CMS", 1, 9),
+        ("Costain", "CMS", 2, 9),
+        ("Iddo", "CMS", 3, 11),
+        ("CMS", "CMS", 4, 13),
+    ]
+
+    cursor.executemany(
+        "INSERT INTO routes (stop_name, route, order_index, minutes_from_start) VALUES (%s, %s, %s, %s)",
+        stops
+    )
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def log_report(sender, from_stop, to_stop, route, travel_minutes=None):
+    """Log a user's boarding report."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO reports (sender, from_stop, to_stop, route, travel_minutes) VALUES (%s, %s, %s, %s, %s)",
+        (sender, from_stop, to_stop, route, travel_minutes)
+    )
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+def add_waitlist_entry(name, contact, email=None, source="landing"):
+    """Record an early access waitlist signup."""
+    clean_name = name.strip() if name else None
+    clean_contact = contact.strip() if contact else None
+    clean_email = email.strip() if email else None
+    clean_source = source.strip() if source else "landing"
+
+    if not clean_contact:
+        return False
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO waitlist (name, contact, email, source) VALUES (%s, %s, %s, %s)",
+        (clean_name, clean_contact, clean_email, clean_source)
+    )
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return True
+
+
+def get_waitlist_entries(limit=200):
+    """Retrieve waitlist signups ordered by signup time."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT name, contact, email, source, created_at
+        FROM waitlist
+        ORDER BY created_at DESC
+        LIMIT %s
+    ''', (limit,))
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return results
+
+
+def get_recent_reports(route):
+    """Retrieve bus reports for a route within the last 15 minutes."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    fifteen_mins_ago = datetime.now(timezone.utc) - timedelta(minutes=15)
+
+    cursor.execute('''
+        SELECT r.from_stop, r.timestamp, r.travel_minutes, s.minutes_from_start
+        FROM reports r
+        JOIN routes s ON LOWER(s.stop_name) = LOWER(r.from_stop) AND s.route = r.route
+        WHERE r.route = %s
+        AND r.timestamp >= %s
+        ORDER BY r.timestamp DESC
+    ''', (route, fifteen_mins_ago))
+
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return results
+
+
+def get_stop_minutes(stop_name, route):
+    """Get cumulative drive minutes from route start for a given stop."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT minutes_from_start FROM routes WHERE LOWER(stop_name) = LOWER(%s) AND route = %s",
+        (stop_name, route)
+    )
+    result = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return result[0] if result else None
+
+
+def get_stop_order(stop_name, route):
+    """Get stop sequence index along a route."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT order_index FROM routes WHERE LOWER(stop_name) = LOWER(%s) AND route = %s",
+        (stop_name, route)
+    )
+    result = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return result[0] if result else None
+
+
+def get_all_reports(limit=50):
+    """Get recent reports across all routes for admin dashboard."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT sender, from_stop, to_stop, route, travel_minutes, timestamp
+        FROM reports
+        ORDER BY timestamp DESC
+        LIMIT %s
+    ''', (limit,))
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return results
+
+
+def get_stats():
+    """Calculate dashboard statistics."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) FROM reports")
+    total_reports = cursor.fetchone()[0]
+
+    one_hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    cursor.execute('''
+        SELECT COUNT(*) FROM reports
+        WHERE timestamp >= %s
+    ''', (one_hour_ago,))
+    last_hour = cursor.fetchone()[0]
+
+    cursor.execute('''
+        SELECT route, COUNT(*) as count
+        FROM reports
+        GROUP BY route
+        ORDER BY count DESC
+        LIMIT 1
+    ''')
+    busiest = cursor.fetchone()
+
+    cursor.execute('''
+        SELECT COUNT(DISTINCT sender) FROM reports
+    ''')
+    unique_users = cursor.fetchone()[0]
+
+    cursor.close()
+    conn.close()
+    return {
+        "total_reports": total_reports,
+        "last_hour": last_hour,
+        "busiest_route": busiest[0] if busiest else "N/A",
+        "unique_users": unique_users
+    }
+
+
+def get_distinct_routes():
+    """Get unique route identifiers."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT route FROM routes")
+    results = [r[0] for r in cursor.fetchall()]
+    cursor.close()
+    conn.close()
+    return results
+
+
+def get_all_routes():
+    """Get all routes and stops ordered by route and index."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT stop_name, route, order_index
+        FROM routes
+        ORDER BY route, order_index
+    ''')
+    results = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return results
+
+
+def get_recent_user_report(sender):
+    """Get the most recent report from a sender within 10 minutes."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    ten_mins_ago = datetime.now(timezone.utc) - timedelta(minutes=10)
+    cursor.execute('''
+        SELECT timestamp FROM reports
+        WHERE sender = %s
+        AND timestamp >= %s
+        ORDER BY timestamp DESC
+        LIMIT 1
+    ''', (sender, ten_mins_ago))
+    result = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return result
+
+
+def get_next_stop(stop_name, route):
+    """Retrieve the next consecutive stop and minutes to it along the route."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT order_index FROM routes WHERE LOWER(stop_name) = LOWER(%s) AND route = %s",
+        (stop_name, route)
+    )
+    result = cursor.fetchone()
+
+    if not result:
+        cursor.close()
+        conn.close()
+        return None, None
+
+    current_order = result[0]
+
+    cursor.execute(
+        "SELECT stop_name, minutes_from_start FROM routes WHERE route = %s AND order_index = %s",
+        (route, current_order + 1)
+    )
+    next_result = cursor.fetchone()
+
+    if not next_result:
+        cursor.close()
+        conn.close()
+        return None, None
+
+    next_stop_name = next_result[0]
+    next_mins = next_result[1]
+
+    cursor.execute(
+        "SELECT minutes_from_start FROM routes WHERE LOWER(stop_name) = LOWER(%s) AND route = %s",
+        (stop_name, route)
+    )
+    current_mins = cursor.fetchone()[0]
+
+    cursor.close()
+    conn.close()
+    return next_stop_name, next_mins - current_mins
+
+
+def get_all_stop_names():
+    """Retrieve distinct stop names across all routes."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT stop_name FROM routes")
+    results = [row[0] for row in cursor.fetchall()]
+    cursor.close()
+    conn.close()
+    return results
+
+
+def has_seen_user(sender):
+    """Return True if this sender has contacted the bot before."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT 1 FROM users WHERE sender = %s LIMIT 1",
+        (sender,)
+    )
+    result = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return result is not None
+
+
+def mark_user_seen(sender):
+    """Record this sender in the users table so they are not treated as first-time again."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO users (sender) VALUES (%s) ON CONFLICT (sender) DO NOTHING",
+            (sender,)
+        )
+        conn.commit()
+    except Exception as e:
+        print(f"Error marking user {sender} as seen: {e}")
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def is_new_user(sender):
+    """Return True if this sender has never submitted a report before."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT 1 FROM reports WHERE sender = %s LIMIT 1",
+        (sender,)
+    )
+    result = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    return result is None
+
+
+def delete_user_data(sender):
+    """Delete all reports and user records for this sender. Returns the number of rows deleted."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM reports WHERE sender = %s",
+        (sender,)
+    )
+    deleted = cursor.rowcount
+    cursor.execute(
+        "DELETE FROM users WHERE sender = %s",
+        (sender,)
+    )
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return deleted
