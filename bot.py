@@ -3,7 +3,10 @@
 import requests
 import sqlite3
 import config
-from database import log_report, get_recent_reports, get_stop_minutes, get_stop_order, get_next_stop, is_new_user
+from database import (
+    log_report, get_recent_reports, get_stop_minutes, get_stop_order,
+    get_next_stop, is_new_user, has_seen_user, mark_user_seen, get_distinct_routes
+)
 from datetime import datetime, timezone, timedelta
 
 # ---------------------------------------------------------------------------
@@ -108,11 +111,7 @@ def get_realtime_travel(from_stop, to_stop):
 
 
 def resolve_route(from_stop, to_stop):
-    conn = sqlite3.connect("busboard.db")
-    cursor = conn.cursor()
-    cursor.execute("SELECT DISTINCT route FROM routes")
-    all_routes = [r[0] for r in cursor.fetchall()]
-    conn.close()
+    all_routes = get_distinct_routes()
 
     for route in all_routes:
         f_mins = get_stop_minutes(from_stop, route)
@@ -303,34 +302,73 @@ def handle_routes():
     return message
 
 
+def get_new_user_welcome():
+    return (
+        "👋 Welcome to BusBoard! 🚌\n"
+        "BusBoard is your crowd-sourced real-time Lagos bus assistant.\n\n"
+        "Here's what you can do:\n"
+        "📍 Check next bus: text [your stop] [destination] (e.g. ojota ikorodu)\n"
+        "🚌 Boarded a bus: text boarded [your stop] [destination]\n"
+        "🎟️ Check fare: text fare [your stop] [destination]\n"
+        "🗺️ See routes: text routes\n"
+        "❓ Need help: text help\n\n"
+        "─────────────────────\n\n"
+    )
+
+
 def process_message(sender, text):
     parts = text.strip().lower().split()
+    raw_lower = text.strip().lower()
 
     if not parts:
         return get_help()
 
-    onboarding = ""
-    if parts[0] == "boarded" and is_new_user(sender):
-        onboarding = (
-            "👋 Welcome to BusBoard! You're reporting a bus for the first time.\n"
-            "Every report helps riders behind you know when to expect their bus.\n\n"
+    is_first_time = not has_seen_user(sender)
+    if is_first_time:
+        mark_user_seen(sender)
+
+    # Check if this message is a basic greeting or help request
+    is_greeting = raw_lower in ("hi", "hello", "hey", "start", "menu", "info", "help")
+
+    # If first time user sent a generic greeting or help:
+    if is_first_time and is_greeting:
+        return (
+            "👋 Welcome to BusBoard! 🚌\n"
+            "BusBoard is your crowd-sourced real-time Lagos bus assistant on WhatsApp.\n\n"
+            "Here's how to use it:\n\n"
+            "1. Check next bus:\n"
+            "   [your stop] [destination]\n"
+            "   Example: ojota ikorodu\n\n"
+            "2. Report a bus you've boarded:\n"
+            "   boarded [your stop] [destination]\n"
+            "   Example: boarded ikeja ikorodu\n\n"
+            "3. Check fare estimates:\n"
+            "   fare [stop] [destination]\n"
+            "   Example: fare ikeja ikorodu\n\n"
+            "4. View all routes & stops:\n"
+            "   routes\n\n"
+            "5. Show help menu:\n"
+            "   help\n\n"
+            "Give it a try now! Send your stop and destination to find the next bus."
         )
 
-    if parts[0] == "boarded":
-        reply = handle_board(sender, parts)
-        return onboarding + reply
-    elif parts[0] == "fare":
-        return handle_fare(parts)
-    elif parts[0] == "routes":
-        return handle_routes()
-    elif parts[0] == "help":
+    # Process standard commands / queries
+    if raw_lower in ("hi", "hello", "hey", "start", "menu"):
         return get_help()
-    elif text.strip().lower() in ("delete my data", "delete data", "delete"):
+    elif parts[0] == "boarded":
+        reply = handle_board(sender, parts)
+    elif parts[0] == "fare":
+        reply = handle_fare(parts)
+    elif parts[0] == "routes":
+        reply = handle_routes()
+    elif parts[0] == "help":
+        reply = get_help()
+    elif raw_lower in ("delete my data", "delete data", "delete"):
         from database import delete_user_data
         deleted = delete_user_data(sender)
         if deleted > 0:
             return (
-                f"✅ Done! We've deleted {deleted} report(s) linked to your number.\n\n"
+                f"✅ Done! We've deleted {deleted} report(s) and your user profile.\n\n"
                 "Your data has been permanently removed from BusBoard's database.\n"
                 "You can continue using BusBoard at any time."
             )
@@ -340,7 +378,11 @@ def process_message(sender, text):
                 "If you believe this is an error, please try again or contact us."
             )
     else:
-        return handle_query(sender, parts)
+        reply = handle_query(sender, parts)
+
+    if is_first_time:
+        return get_new_user_welcome() + reply
+    return reply
 
 
 def get_help():

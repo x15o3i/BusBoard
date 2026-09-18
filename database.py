@@ -96,6 +96,13 @@ def init_db():
             )
         ''', is_pg=is_pg)
 
+        _execute(cursor, '''
+            CREATE TABLE IF NOT EXISTS users (
+                sender VARCHAR(100) PRIMARY KEY,
+                first_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''', is_pg=is_pg)
+
         _execute(cursor, """
             SELECT column_name FROM information_schema.columns 
             WHERE table_name = 'waitlist' AND column_name = 'email'
@@ -133,6 +140,13 @@ def init_db():
                 email TEXT,
                 source TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS users (
+                sender TEXT PRIMARY KEY,
+                first_seen DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
 
@@ -322,6 +336,15 @@ def get_stats():
     }
 
 
+def get_distinct_routes():
+    conn, is_pg = get_connection()
+    cursor = conn.cursor()
+    _execute(cursor, "SELECT DISTINCT route FROM routes", is_pg=is_pg)
+    results = [r[0] for r in cursor.fetchall()]
+    conn.close()
+    return results
+
+
 def get_all_routes():
     conn, is_pg = get_connection()
     cursor = conn.cursor()
@@ -405,6 +428,47 @@ def get_all_stop_names():
     return results
 
 
+def has_seen_user(sender):
+    """Return True if this sender has contacted the bot before."""
+    conn, is_pg = get_connection()
+    cursor = conn.cursor()
+    _execute(
+        cursor,
+        "SELECT 1 FROM users WHERE sender = ? LIMIT 1",
+        (sender,),
+        is_pg=is_pg
+    )
+    result = cursor.fetchone()
+    conn.close()
+    return result is not None
+
+
+def mark_user_seen(sender):
+    """Record this sender in the users table so they are not treated as a first-time user again."""
+    conn, is_pg = get_connection()
+    cursor = conn.cursor()
+    try:
+        if is_pg:
+            _execute(
+                cursor,
+                "INSERT INTO users (sender) VALUES (?) ON CONFLICT (sender) DO NOTHING",
+                (sender,),
+                is_pg=is_pg
+            )
+        else:
+            _execute(
+                cursor,
+                "INSERT OR IGNORE INTO users (sender) VALUES (?)",
+                (sender,),
+                is_pg=is_pg
+            )
+        conn.commit()
+    except Exception as e:
+        print(f"Error marking user {sender} as seen: {e}")
+    finally:
+        conn.close()
+
+
 def is_new_user(sender):
     """Return True if this sender has never submitted a report before."""
     conn, is_pg = get_connection()
@@ -421,7 +485,7 @@ def is_new_user(sender):
 
 
 def delete_user_data(sender):
-    """Delete all reports submitted by this sender. Returns the number of rows deleted."""
+    """Delete all reports and user records for this sender. Returns the number of rows deleted."""
     conn, is_pg = get_connection()
     cursor = conn.cursor()
     _execute(
@@ -431,6 +495,12 @@ def delete_user_data(sender):
         is_pg=is_pg
     )
     deleted = cursor.rowcount
+    _execute(
+        cursor,
+        "DELETE FROM users WHERE sender = ?",
+        (sender,),
+        is_pg=is_pg
+    )
     conn.commit()
     conn.close()
     return deleted
