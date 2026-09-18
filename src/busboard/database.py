@@ -157,11 +157,11 @@ def add_waitlist_entry(name, contact, email=None, source="landing"):
 
 
 def get_waitlist_entries(limit=200):
-    """Retrieve waitlist signups ordered by signup time."""
+    """Retrieve waitlist signups ordered by signup time, including entry ID."""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT name, contact, email, source, created_at
+        SELECT id, name, contact, email, source, created_at
         FROM waitlist
         ORDER BY created_at DESC
         LIMIT %s
@@ -170,6 +170,18 @@ def get_waitlist_entries(limit=200):
     cursor.close()
     conn.close()
     return results
+
+
+def delete_waitlist_entry(entry_id):
+    """Delete a waitlist entry by ID. Returns True if deleted, False otherwise."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM waitlist WHERE id = %s", (entry_id,))
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return deleted
 
 
 def get_recent_reports(route):

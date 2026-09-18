@@ -95,8 +95,73 @@ class TestAppEndpoints(unittest.TestCase):
         self.assertFalse(response.get_json()["ok"])
 
     def test_dashboard_unauthorized(self):
+        # Browser request without auth redirects to login page
         response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    def test_api_unauthorized(self):
+        # API request without auth returns 401
+        response = self.client.get("/api/dashboard-data")
         self.assertEqual(response.status_code, 401)
+
+    def test_login_page_get(self):
+        response = self.client.get("/login")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Admin Sign In", response.data)
+
+    def test_login_post_invalid(self):
+        response = self.client.post("/login", data={"username": "admin", "password": "wrong_password"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Invalid username or password", response.data)
+
+    def test_login_post_valid(self):
+        response = self.client.post(
+            "/login",
+            data={"username": config.ADMIN_USERNAME, "password": config.ADMIN_PASSWORD, "next": "/dashboard"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/dashboard")
+
+        # Verify session allows accessing protected dashboard without Basic Auth header
+        dash_res = self.client.get("/dashboard")
+        self.assertEqual(dash_res.status_code, 200)
+        self.assertIn(b"Admin Dashboard", dash_res.data)
+
+    def test_logout(self):
+        # Log in first
+        self.client.post(
+            "/login",
+            data={"username": config.ADMIN_USERNAME, "password": config.ADMIN_PASSWORD}
+        )
+        # Log out
+        response = self.client.get("/logout")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+        # Attempting to access dashboard again redirects to login
+        dash_res = self.client.get("/dashboard")
+        self.assertEqual(dash_res.status_code, 302)
+        self.assertIn("/login", dash_res.headers["Location"])
+
+    def test_waitlist_delete_entry(self):
+        from src.busboard.database import add_waitlist_entry, get_waitlist_entries
+        # Add test entry
+        add_waitlist_entry("Deletable User", "2348077777777", "delete_me@example.com", "test")
+        entries = get_waitlist_entries()
+        test_entry = next((e for e in entries if e[2] == "2348077777777"), None)
+        self.assertIsNotNone(test_entry)
+        entry_id = test_entry[0]
+
+        # Delete entry via authenticated endpoint
+        response = self.client.post(
+            f"/waitlist/delete/{entry_id}",
+            headers={**self.auth_headers, "Accept": "application/json"}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["id"], entry_id)
 
     def test_dashboard_authorized(self):
         response = self.client.get("/dashboard", headers=self.auth_headers)

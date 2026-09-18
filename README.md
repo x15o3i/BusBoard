@@ -67,6 +67,7 @@ BusBoard/
 │       └── main.js            # Landing page interactivity
 ├── templates/                 # Modular Jinja2 HTML templates
 │   ├── index.html             # Landing page
+│   ├── login.html             # Dedicated admin login page
 │   ├── dashboard.html         # Live bus tracking admin dashboard
 │   ├── waitlist_dashboard.html# Waitlist admin dashboard
 │   ├── privacy.html           # Meta privacy policy
@@ -171,6 +172,18 @@ ngrok http 5000
 Configure your webhook URL in the Meta App Dashboard:
 `https://<your-ngrok-subdomain>.ngrok-free.dev/webhook`
 Set the Verify Token to match `VERIFY_TOKEN` in your `.env`.
+
+---
+
+## Admin Dashboards & Authentication
+
+BusBoard provides password-protected administrative interfaces:
+- **Login**: `http://127.0.0.1:5000/login` — Session-based authentication portal using credentials defined in `.env` (`ADMIN_USERNAME` / `ADMIN_PASSWORD`).
+- **Live Reports Tracker**: `http://127.0.0.1:5000/dashboard` — Real-time bus crowd and movement monitor with auto-refreshing AJAX polling.
+- **Waitlist Management**: `http://127.0.0.1:5000/waitlist-dashboard` — Commuter signup records, CSV export, and entry deletion capabilities.
+- **Logout**: `http://127.0.0.1:5000/logout` — Destroys active admin session.
+
+> **Note**: Both session-based browser logins and HTTP Basic Auth headers (for automated scripts/tests) are fully supported.
 
 ---
 

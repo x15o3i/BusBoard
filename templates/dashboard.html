@@ -49,14 +49,16 @@
 </head>
 <body>
     <header>
-        <a class="logo" href="/">
+        <a class="logo" href="/" title="Go to BusBoard Landing Page">
             <span class="badge">BB</span>
-            BusBoard
+            BusBoard <span style="font-size:12px;font-weight:400;color:var(--gray-500);margin-left:4px;">Admin</span>
         </a>
         <div class="header-nav">
-            <a class="btn" href="/waitlist-dashboard">Waitlist</a>
+            <a class="btn active" href="/dashboard">Live Reports</a>
+            <a class="btn" href="/waitlist-dashboard">Waitlist Signups</a>
             <button class="btn" onclick="fetchDashboardData()">↻ Sync</button>
             <span class="live-badge"><span class="dot"></span> Live</span>
+            <a class="btn" href="/logout" title="Sign out" style="color:#dc2626;">Sign Out</a>
         </div>
     </header>
 

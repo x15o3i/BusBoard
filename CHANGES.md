@@ -4,9 +4,30 @@ This document tracks all changes, refactorings, structural evolutions, and archi
 
 ---
 
-## [Unreleased / Current] — September 2026
+## [Current] — September 2026
 
-### Summary of Major Milestone: Codebase Modularization & PostgreSQL Standardization
+### Milestone: Dashboard Enhancements, Dedicated Login Page & Waitlist Deletion
+- **Dedicated `/login` Page**:
+  - Implemented [`templates/login.html`](file:///home/th3mw/DEV/BusBoard/templates/login.html) styled with BusBoard's design palette (`--blue-900`, `Space Grotesk`, `BB` brand badge).
+  - Replaced browser HTTP Basic Auth popups for browser visitors with session-based authentication.
+  - Added secure redirect handling (`next` parameter) preventing open redirect exploits.
+  - Added `/logout` route clearing the session and returning to `/login`.
+  - Preserved HTTP Basic Auth header support for external API clients, curl, and automated tests.
+- **Unified Dashboard Navigation**:
+  - Added active tab indicators in headers for **Live Reports** (`/dashboard`) vs **Waitlist Signups** (`/waitlist-dashboard`).
+  - Added quick links to the landing page and a prominent **Sign Out** button.
+  - Added an **Admin Dashboard** link in the landing page footer.
+- **Waitlist Entry Deletion**:
+  - Updated [`src/busboard/database.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/database.py) to return `id` in `get_waitlist_entries()`.
+  - Added `delete_waitlist_entry(entry_id)` query executing `DELETE FROM waitlist WHERE id = %s`.
+  - Created authenticated endpoint `POST /waitlist/delete/<int:entry_id>`.
+  - Added interactive "Delete" buttons in [`templates/waitlist_dashboard.html`](file:///home/th3mw/DEV/BusBoard/templates/waitlist_dashboard.html) with confirmation dialog and dynamic row removal.
+- **Test Suite Expansion**:
+  - Expanded test suite from 27 to 33 tests in [`tests/test_app.py`](file:///home/th3mw/DEV/BusBoard/tests/test_app.py) verifying login, logout, unauthenticated redirects, session access, and waitlist deletion.
+
+---
+
+## Milestone: Codebase Modularization & PostgreSQL Standardization
 
 A major refactoring was executed to clean up scattered root files, establish a standard Python/Flask directory structure, extract inline HTML views into Jinja2 templates, eliminate the offline SQLite database in favor of pure PostgreSQL (Neon DB), and introduce a comprehensive automated test suite.
 

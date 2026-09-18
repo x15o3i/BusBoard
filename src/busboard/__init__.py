@@ -4,14 +4,17 @@ import os
 import io
 import csv
 from functools import wraps
-from flask import Flask, request, jsonify, render_template, send_from_directory, Response
+from flask import (
+    Flask, request, jsonify, render_template, send_from_directory,
+    Response, session, redirect, url_for
+)
 
 try:
     from . import config
     from .bot import parse_message, process_message, send_message
     from .database import (
         init_db, seed_routes,
-        add_waitlist_entry, get_waitlist_entries,
+        add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
         get_all_reports, get_stats
     )
 except ImportError:
@@ -19,7 +22,7 @@ except ImportError:
     from bot import parse_message, process_message, send_message
     from database import (
         init_db, seed_routes,
-        add_waitlist_entry, get_waitlist_entries,
+        add_waitlist_entry, get_waitlist_entries, delete_waitlist_entry,
         get_all_reports, get_stats
     )
 
@@ -38,12 +41,31 @@ def authenticate():
     )
 
 
+def is_authenticated():
+    """Check if request is authenticated via session or HTTP Basic Auth."""
+    if session.get("authenticated") is True:
+        return True
+    auth = request.authorization
+    if auth and check_auth(auth.username, auth.password):
+        return True
+    return False
+
+
 def requires_auth(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        auth = request.authorization
-        if not auth or not check_auth(auth.username, auth.password):
-            return authenticate()
+        if not is_authenticated():
+            # If the request is an API request, wants JSON, or supplied Basic Auth header, return 401
+            is_api = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or request.headers.get("Accept") == "application/json"
+                or request.authorization is not None
+            )
+            if is_api:
+                return authenticate()
+            # Browser visits redirect to the custom login page
+            return redirect(url_for("login", next=request.path))
         return f(*args, **kwargs)
     return decorated
 
@@ -61,9 +83,43 @@ def create_app():
         static_url_path="/static"
     )
 
+    # Configure session secret key
+    app.secret_key = os.getenv("SECRET_KEY", "busboard_admin_session_secret_2026_lagos")
+
     # Initialize and seed database
     init_db()
     seed_routes()
+
+    # ── Authentication Routes ─────────────────────────────────────
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        next_url = request.args.get("next") or request.form.get("next") or "/dashboard"
+        error = None
+
+        if request.method == "POST":
+            username = (request.form.get("username") or "").strip()
+            password = (request.form.get("password") or "").strip()
+
+            if check_auth(username, password):
+                session["authenticated"] = True
+                # Sanitize next_url against open redirect vulnerabilities
+                if not next_url.startswith("/") or next_url.startswith("//"):
+                    next_url = "/dashboard"
+                return redirect(next_url)
+            else:
+                error = "Invalid username or password. Please try again."
+
+        # If already logged in, redirect directly to dashboard
+        if session.get("authenticated") is True:
+            return redirect("/dashboard")
+
+        return render_template("login.html", error=error, next_url=next_url)
+
+    @app.route("/logout")
+    def logout():
+        session.clear()
+        return redirect("/login")
 
     # ── Landing Page & Backward-Compatible Static Routes ──────────
 
@@ -135,7 +191,7 @@ def create_app():
 
         return jsonify({"status": "ok"}), 200
 
-    # ── Waitlist Endpoint ─────────────────────────────────────────
+    # ── Waitlist Endpoints ────────────────────────────────────────
 
     @app.route("/waitlist", methods=["POST"])
     def waitlist():
@@ -159,6 +215,14 @@ def create_app():
             return jsonify({"ok": False, "error": "Unable to save"}), 400
 
         return jsonify({"ok": True}), 200
+
+    @app.route("/waitlist/delete/<int:entry_id>", methods=["POST"])
+    @requires_auth
+    def delete_waitlist(entry_id):
+        deleted = delete_waitlist_entry(entry_id)
+        if request.headers.get("Accept") == "application/json" or request.is_json:
+            return jsonify({"ok": deleted, "id": entry_id}), 200 if deleted else 404
+        return redirect("/waitlist-dashboard")
 
     # ── Dashboards & Admin Endpoints ──────────────────────────────
 
@@ -237,7 +301,9 @@ def create_app():
         cw = csv.writer(si)
         cw.writerow(["Name", "Contact", "Email", "Source", "Signed Up"])
         for entry in entries:
-            cw.writerow(entry)
+            # entry is (id, name, contact, email, source, created_at)
+            # exclude id from exported CSV
+            cw.writerow(entry[1:])
 
         output = si.getvalue()
         si.close()

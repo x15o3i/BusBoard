@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BusBoard — Admin Login</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2225%22 fill=%22%23011b44%22/><text x=%2252%25%22 y=%2252%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2250%22 font-weight=%22bold%22 fill=%22%23ffffff%22>BB</text></svg>" type="image/svg+xml">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 24px;
+            background: var(--blue-50);
+        }
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--white);
+            border: 1px solid var(--gray-200);
+            border-radius: 16px;
+            padding: 36px 32px;
+            box-shadow: 0 10px 30px rgba(1, 27, 68, 0.06);
+        }
+        .login-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+            text-decoration: none;
+            color: var(--blue-900);
+            font-size: 20px;
+            font-weight: 700;
+        }
+        .login-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--blue-900);
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+        .login-sub {
+            font-size: 14px;
+            color: var(--gray-500);
+            margin-bottom: 28px;
+            line-height: 1.5;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--blue-900);
+            margin-bottom: 8px;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .form-input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 15px;
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            background: #f8fafc;
+            color: var(--blue-900);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            font-family: inherit;
+        }
+        .form-input:focus {
+            border-color: var(--blue-500);
+            background: var(--white);
+            box-shadow: 0 0 0 3px rgba(14, 96, 226, 0.12);
+        }
+        .btn-submit {
+            width: 100%;
+            padding: 12px 20px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--white);
+            background: var(--blue-900);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.05s;
+            margin-top: 8px;
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .btn-submit:hover {
+            background: var(--blue-700);
+        }
+        .btn-submit:active {
+            transform: scale(0.99);
+        }
+        .error-banner {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .login-footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 13px;
+        }
+        .login-footer a {
+            color: var(--blue-500);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .login-footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <a href="/" class="login-brand">
+            <span class="badge" style="width:34px;height:34px;border-radius:10px;background:var(--blue-900);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;">BB</span>
+            BusBoard
+        </a>
+
+        <div class="login-title">Admin Sign In</div>
+        <div class="login-sub">Enter credentials to monitor live reports and waitlist signups.</div>
+
+        {% if error %}
+        <div class="error-banner">
+            <span>⚠️</span>
+            <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="/login">
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" class="form-input" required autofocus placeholder="Admin username" autocomplete="username">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" class="form-input" required placeholder="••••••••••••" autocomplete="current-password">
+            </div>
+
+            <button type="submit" class="btn-submit">Sign In to Dashboard</button>
+        </form>
+
+        <div class="login-footer">
+            <a href="/">← Return to BusBoard Landing Page</a>
+        </div>
+    </div>
+</body>
+</html>
