@@ -392,9 +392,16 @@ def get_stats():
     busiest = cursor.fetchone()
 
     cursor.execute('''
-        SELECT COUNT(DISTINCT sender) FROM reports
+        SELECT COUNT(DISTINCT sender) FROM (
+            SELECT sender FROM users
+            UNION
+            SELECT sender FROM reports
+            UNION
+            SELECT sender FROM message_logs
+        ) sub
+        WHERE sender IS NOT NULL AND sender != ''
     ''')
-    unique_users = cursor.fetchone()[0]
+    total_users = cursor.fetchone()[0]
 
     cursor.close()
     conn.close()
@@ -402,7 +409,8 @@ def get_stats():
         "total_reports": total_reports,
         "last_hour": last_hour,
         "busiest_route": busiest[0] if busiest else "N/A",
-        "unique_users": unique_users
+        "unique_users": total_users,
+        "total_users": total_users
     }
 
 

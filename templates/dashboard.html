@@ -38,8 +38,8 @@
                 <div class="stat-value accent" id="stat-last-hour">{{ stats.last_hour }}</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Unique Users</div>
-                <div class="stat-value" id="stat-unique">{{ stats.unique_users }}</div>
+                <div class="stat-label">Total Users</div>
+                <div class="stat-value" id="stat-unique">{{ stats.total_users or stats.unique_users }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-label">Busiest Route</div>
@@ -133,7 +133,7 @@
                 // Update stat cards dynamically
                 document.getElementById('stat-total').textContent = data.stats.total_reports;
                 document.getElementById('stat-last-hour').textContent = data.stats.last_hour;
-                document.getElementById('stat-unique').textContent = data.stats.unique_users;
+                document.getElementById('stat-unique').textContent = data.stats.total_users !== undefined ? data.stats.total_users : data.stats.unique_users;
                 document.getElementById('stat-busiest').textContent = data.stats.busiest_route;
 
                 // Update filter dropdown options if routes changed

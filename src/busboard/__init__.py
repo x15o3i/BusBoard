@@ -298,7 +298,8 @@ def create_app():
             "stats": {
                 "total_reports": stats['total_reports'],
                 "last_hour": stats['last_hour'],
-                "unique_users": stats['unique_users'],
+                "unique_users": stats.get('total_users', stats.get('unique_users', 0)),
+                "total_users": stats.get('total_users', stats.get('unique_users', 0)),
                 "busiest_route": stats['busiest_route']
             },
             "reports": reports_data,
