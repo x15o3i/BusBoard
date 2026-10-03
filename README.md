@@ -19,11 +19,14 @@ By turning passengers on buses into live sensors, commuters can report when they
 - **Lagos Peak-Hour Intelligence**: Detects Lagos West Africa Time (WAT) weekday rush hours (06:30–09:00 & 16:30–19:30) and automatically appends delay warnings to ETAs.
 - **15-Minute Data Freshness Window**: Strictly excludes reports older than 15 minutes to guarantee accuracy.
 - **Modern Landing Page**: Responsive landing page with animated departure reels, FAQ accordions, and waitlist registration.
-- **Admin Dashboards (HTTP Basic Auth)**:
+- **Admin Dashboards & Operational Endpoints**:
   - `/dashboard`: Real-time view of all bus reports across routes with dynamic 5-second polling and client-side route filtering.
-  - `/waitlist-dashboard`: Admin view of early access signups.
-  - `/waitlist-export`: Instant CSV export of waitlist registrations.
-- **Cloud Database**: Powered exclusively by **PostgreSQL (Neon DB)** with connection pooling and schema migrations.
+  - `/waitlist-dashboard`: Admin view of early access signups with CSV export and row deletion.
+  - `/messages`: WhatsApp message request logs, intent tagging, and raw payload inspection.
+  - `/broadcast`: Admin WhatsApp broadcast announcement tool with live mobile preview and audience segmentation.
+  - `/healthz`: Unauthenticated JSON healthcheck and telemetry endpoint reporting live database latency, pool stats, and third-party API configurations.
+- **Security & Rate Limiting**: Brute-force protection on `/login` (5 attempts/min) and `/waitlist` (10 submissions/hr) via `Flask-Limiter` with explicit `@limiter.exempt` for Meta WhatsApp webhooks.
+- **Cloud Database & Connection Pooling**: Powered by **PostgreSQL (Neon DB)** with `ThreadedConnectionPool` (2–10 warm connections), safe context managers (`get_db_cursor`), and transparent local SQLite development fallback.
 
 ---
 
