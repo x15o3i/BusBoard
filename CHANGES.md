@@ -12,6 +12,15 @@ The repository has reached **Version 1.0.0**. For future suggestions, feature en
 
 ## 🚀 Recent Milestones & Updates
 
+### 🛡️ Phase 1.3: Rate Limiting & Brute-Force Protection (`Flask-Limiter`)
+* **Endpoint Protection & Throttling**:
+  * Integrated `Flask-Limiter` with in-memory storage into the application factory in [`src/busboard/__init__.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/__init__.py).
+  * Protected `POST /login` with a strict brute-force ceiling of 5 attempts per minute per IP.
+  * Throttled `POST /waitlist` to 10 submissions per hour per IP to prevent spam entries.
+  * Explicitly decorated Meta WhatsApp webhooks (`GET /webhook` and `POST /webhook`) with `@limiter.exempt` to prevent dropped messages or webhook retries.
+  * Added unified `429 Too Many Requests` error handler returning structured JSON for API/waitlist clients and user-friendly error banners on login pages.
+  * Created dedicated test suite in [`tests/test_rate_limit.py`](file:///home/th3mw/DEV/BusBoard/tests/test_rate_limit.py).
+
 ### 🩺 Phase 1.2: System Healthcheck & Telemetry Endpoint (`/healthz`)
 * **Uptime & Healthcheck Telemetry (`/healthz`)**:
   * Added unauthenticated JSON status endpoint `GET /healthz` in [`src/busboard/__init__.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/__init__.py).

@@ -40,40 +40,40 @@ The following improvements are ranked in their recommended execution order to ma
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
-│ Phase 1: Performance & Infrastructure Hardening (Immediate Value)     │
-│ ├─ 1.1 Database Connection Pooling (psycopg2.pool)                    │
-│ ├─ 1.2 System Healthcheck & Uptime Telemetry (/healthz)               │
-│ └─ 1.3 Rate Limiting & Brute-Force Protection (Flask-Limiter)          │
+│ Phase 1: Performance & Infrastructure Hardening (COMPLETED)            │
+│ ├─ [x] 1.1 Database Connection Pooling (psycopg2.pool)                 │
+│ ├─ [x] 1.2 System Healthcheck & Uptime Telemetry (/healthz)            │
+│ └─ [x] 1.3 Rate Limiting & Brute-Force Protection (Flask-Limiter)       │
 ├────────────────────────────────────────────────────────────────────────┤
-│ Phase 2: Administrative Productivity & Testing Tools                  │
-│ ├─ 2.1 In-Dashboard WhatsApp Message Simulator (/messages)            │
-│ ├─ 2.2 Scheduled Weekly Digest & Corridor Analytics via WhatsApp      │
-│ └─ 2.3 Direct Admin Broadcast & Commuter Notification Tool             │
+│ Phase 2: Administrative Productivity & Testing Tools                   │
+│ ├─ 2.1 In-Dashboard WhatsApp Message Simulator (/messages)             │
+│ ├─ 2.2 Scheduled Weekly Digest & Corridor Analytics via WhatsApp       │
+│ └─ [x] 2.3 Direct Admin Broadcast & Commuter Notification Tool         │
 ├────────────────────────────────────────────────────────────────────────┤
-│ Phase 3: Commuter Experience & WhatsApp Conversational Upgrades       │
-│ ├─ 3.1 WhatsApp Interactive Quick-Reply Buttons                       │
-│ ├─ 3.2 WhatsApp Live Location (GPS Pin Drop) Auto-Stop Snapping       │
-│ └─ 3.3 Lagos Slang & Colloquial Stop Aliases                           │
+│ Phase 3: Commuter Experience & WhatsApp Conversational Upgrades        │
+│ ├─ 3.1 WhatsApp Interactive Quick-Reply Buttons                        │
+│ ├─ 3.2 WhatsApp Live Location (GPS Pin Drop) Auto-Stop Snapping        │
+│ └─ 3.3 Lagos Slang & Colloquial Stop Aliases                            │
 ├────────────────────────────────────────────────────────────────────────┤
-│ Phase 4: Platform Scale & Ecosystem Expansion                         │
-│ ├─ 4.1 Touch and Pay (Cowry Card) Telemetry Integration               │
-│ ├─ 4.2 Multi-City / Multi-Terminal Schema Abstraction                 │
-│ └─ 4.3 Commuter Gamification & Community Scout Karma                  │
+│ Phase 4: Platform Scale & Ecosystem Expansion                          │
+│ ├─ 4.1 Touch and Pay (Cowry Card) Telemetry Integration                │
+│ ├─ 4.2 Multi-City / Multi-Terminal Schema Abstraction                  │
+│ └─ 4.3 Commuter Gamification & Community Scout Karma                   │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-### Phase 1: Performance & Infrastructure Hardening (Immediate Value)
+### Phase 1: Performance & Infrastructure Hardening (COMPLETED)
 
-#### 1.1 Database Connection Pooling (`psycopg2.pool.ThreadedConnectionPool`)
+#### 1.1 Database Connection Pooling (`psycopg2.pool.ThreadedConnectionPool`) — [COMPLETED]
 * **Objective**: Replace per-request `psycopg2.connect()` invocations with a persistent connection pool.
 * **Why**: Establishing an SSL TCP connection to remote Neon PostgreSQL on every incoming webhook and 5-second dashboard poll adds ~200–350ms of network handshake overhead. A connection pool reuses warm connections, cutting DB latency down to ~15ms.
 * **Technical Plan**:
   - Initialize a `ThreadedConnectionPool(minconn=2, maxconn=10)` in `src/busboard/database.py`.
   - Use a Python context manager (`@contextmanager def get_db_cursor()`) that checks out a connection and guarantees return to the pool in a `finally` block.
 
-#### 1.2 System Healthcheck & Monitoring Endpoint (`/healthz`)
+#### 1.2 System Healthcheck & Monitoring Endpoint (`/healthz`) — [COMPLETED]
 * **Objective**: Add an unauthenticated, lightweight status endpoint returning JSON telemetry.
 * **Why**: Enables external monitoring services (BetterStack, UptimeRobot, Render/Vercel health checks) to detect database stalls or credential misconfigurations before users notice.
 * **Response Contract**:
@@ -87,7 +87,7 @@ The following improvements are ranked in their recommended execution order to ma
   }
   ```
 
-#### 1.3 Rate Limiting & Brute-Force Protection (`Flask-Limiter`)
+#### 1.3 Rate Limiting & Brute-Force Protection (`Flask-Limiter`) — [COMPLETED]
 * **Objective**: Protect sensitive endpoints from brute-force attacks and abuse.
 * **Endpoints to Guard**:
   - `/login`: Max 5 attempts per minute per IP.

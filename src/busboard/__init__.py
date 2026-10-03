@@ -37,6 +37,15 @@ except ImportError:
         get_db_cursor, get_pool
     )
 
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[],
+    storage_uri="memory://",
+)
+
 
 def check_auth(username, password):
     """Check if a username / password combination is valid."""
@@ -97,6 +106,9 @@ def create_app():
     # Configure session secret key
     app.secret_key = os.getenv("SECRET_KEY", "busboard_admin_session_secret_2026_lagos")
 
+    # Initialize rate limiter
+    limiter.init_app(app)
+
     # Initialize and seed database
     init_db()
     seed_routes()
@@ -104,6 +116,7 @@ def create_app():
     # ── Authentication Routes ─────────────────────────────────────
 
     @app.route("/login", methods=["GET", "POST"])
+    @limiter.limit("5 per minute", methods=["POST"])
     def login():
         next_url = request.args.get("next") or request.form.get("next") or "/dashboard"
         error = None
@@ -228,6 +241,7 @@ def create_app():
     # ── WhatsApp Webhook Endpoints ────────────────────────────────
 
     @app.route("/webhook", methods=["GET"])
+    @limiter.exempt
     def verify_webhook():
         """Verify webhook token for Meta / Facebook Messenger."""
         mode = request.args.get("hub.mode")
@@ -240,6 +254,7 @@ def create_app():
         return "Forbidden", 403
 
     @app.route("/webhook", methods=["POST"])
+    @limiter.exempt
     def receive_message():
         """Receive and process incoming messages from WhatsApp."""
         data = request.get_json(silent=True) or {}
@@ -294,6 +309,7 @@ def create_app():
     # ── Waitlist Endpoints ────────────────────────────────────────
 
     @app.route("/waitlist", methods=["POST"])
+    @limiter.limit("10 per hour")
     def waitlist():
         if request.is_json:
             payload = request.get_json(silent=True) or {}
@@ -560,5 +576,17 @@ def create_app():
 
         results = send_broadcast(recipients, message)
         return jsonify({"ok": True, "results": results})
+
+    # ── Error Handlers ────────────────────────────────────────────
+
+    @app.errorhandler(429)
+    def ratelimit_handler(e):
+        if request.is_json or request.path.startswith("/api/") or request.path == "/waitlist":
+            return jsonify({
+                "ok": False,
+                "error": "Rate limit exceeded",
+                "message": "Too many requests. Please try again later.",
+            }), 429
+        return render_template("login.html", error="Too many attempts. Please try again in a minute."), 429
 
     return app
