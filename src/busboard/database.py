@@ -1,9 +1,12 @@
 """PostgreSQL / Neon DB database layer for BusBoard."""
 
 import os
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse, urlunparse
 import psycopg2
+from psycopg2 import pool, extensions
 
 try:
     from . import config
@@ -75,6 +78,12 @@ class SQLiteCursorWrapper:
     def close(self):
         return self._cursor.close()
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
     @property
     def rowcount(self):
         return self._cursor.rowcount
@@ -96,34 +105,170 @@ class SQLiteConnectionWrapper:
     def close(self):
         return self._conn.close()
 
+    def __enter__(self):
+        return self
 
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None:
+            self.rollback()
+        self.close()
+
+
+class PooledConnectionWrapper:
+    """Wraps a connection checked out from ThreadedConnectionPool.
+    Calling close() returns connection to pool instead of disconnecting."""
+    def __init__(self, conn, pool_instance):
+        self._conn = conn
+        self._pool = pool_instance
+        self._closed = False
+
+    def cursor(self, *args, **kwargs):
+        return self._conn.cursor(*args, **kwargs)
+
+    def commit(self):
+        return self._conn.commit()
+
+    def rollback(self):
+        return self._conn.rollback()
+
+    def close(self):
+        if not self._closed:
+            self._closed = True
+            if self._pool is not None:
+                try:
+                    if not self._conn.closed and self._conn.status != extensions.STATUS_READY:
+                        self._conn.rollback()
+                except Exception:
+                    pass
+                try:
+                    if self._conn.closed:
+                        self._pool.putconn(self._conn, close=True)
+                    else:
+                        self._pool.putconn(self._conn)
+                except Exception:
+                    pass
+            else:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None:
+            try:
+                self.rollback()
+            except Exception:
+                pass
+        self.close()
+
+
+_db_pool = None
+_db_pool_lock = threading.Lock()
 _fallback_logged = False
 
 
-def get_connection():
-    """Return a PostgreSQL connection using DATABASE_URL, or SQLite connection as fallback."""
-    global _fallback_logged
-    db_url = config.DATABASE_URL
-    if db_url and db_url.strip():
-        db_url_str = db_url.strip().strip("'\"")
-        if db_url_str.startswith("postgres://"):
-            db_url_str = "postgresql://" + db_url_str[len("postgres://"):]
+def _clean_db_url(raw_url):
+    """Normalize and sanitize database URL string for psycopg2."""
+    if not raw_url or not raw_url.strip():
+        return None
+    url_str = raw_url.strip().strip("'\"")
+    if url_str.startswith("postgres://"):
+        url_str = "postgresql://" + url_str[len("postgres://"):]
+    parsed = urlparse(url_str)
+    if "channel_binding=" in parsed.query:
+        qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
+        url_str = urlunparse(parsed._replace(query="&".join(qs)))
+    return url_str
 
-        # Remove unsupported channel_binding parameter if present (Neon default URL query param)
-        parsed = urlparse(db_url_str)
-        if "channel_binding=" in parsed.query:
-            qs = [p for p in parsed.query.split("&") if not p.startswith("channel_binding=")]
-            db_url_str = urlunparse(parsed._replace(query="&".join(qs)))
+
+def get_pool():
+    """Return the global ThreadedConnectionPool instance, or None if unavailable."""
+    global _db_pool, _fallback_logged
+    if _db_pool is not None:
+        return _db_pool
+
+    with _db_pool_lock:
+        if _db_pool is not None:
+            return _db_pool
+
+        clean_url = _clean_db_url(config.DATABASE_URL)
+        if not clean_url:
+            return None
 
         try:
-            return psycopg2.connect(db_url_str, connect_timeout=5)
+            _db_pool = pool.ThreadedConnectionPool(
+                minconn=2,
+                maxconn=10,
+                dsn=clean_url,
+                connect_timeout=5
+            )
+            return _db_pool
         except Exception as e:
             if not _fallback_logged:
-                print(f"[Notice] PostgreSQL connection unavailable ({e}). Using local SQLite database.")
+                print(f"[Notice] PostgreSQL pool initialization failed ({e}). Using local SQLite database.")
+                _fallback_logged = True
+            return None
+
+
+def close_pool():
+    """Close all connections in the pool and reset."""
+    global _db_pool
+    with _db_pool_lock:
+        if _db_pool is not None:
+            try:
+                _db_pool.closeall()
+            except Exception:
+                pass
+            _db_pool = None
+
+
+def get_connection():
+    """Return a pooled PostgreSQL connection wrapper or SQLite connection wrapper as fallback."""
+    global _fallback_logged
+    p = get_pool()
+    if p is not None:
+        try:
+            conn = p.getconn()
+            if conn.closed:
+                p.putconn(conn, close=True)
+                conn = p.getconn()
+            return PooledConnectionWrapper(conn, p)
+        except Exception as e:
+            if not _fallback_logged:
+                print(f"[Notice] Checkout from connection pool failed ({e}). Using local SQLite database.")
                 _fallback_logged = True
             return SQLiteConnectionWrapper(sqlite3.connect("busboard.db"))
 
     return SQLiteConnectionWrapper(sqlite3.connect("busboard.db"))
+
+
+@contextmanager
+def get_db_connection():
+    """Context manager for obtaining a database connection (pooled or SQLite)."""
+    conn = get_connection()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+@contextmanager
+def get_db_cursor(commit=False):
+    """Context manager for obtaining a database cursor with optional auto-commit."""
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        try:
+            yield cursor
+            if commit:
+                conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cursor.close()
 
 
 def init_db():

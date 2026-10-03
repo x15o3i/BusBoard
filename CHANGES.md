@@ -12,6 +12,15 @@ The repository has reached **Version 1.0.0**. For future suggestions, feature en
 
 ## 🚀 Recent Milestones & Updates
 
+### ⚡ Phase 1.1: Database Connection Pooling (`ThreadedConnectionPool`)
+* **Persistent Connection Pooling**:
+  * Implemented `psycopg2.pool.ThreadedConnectionPool` (minconn=2, maxconn=10) with thread-safe singleton lifecycle in [`src/busboard/database.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/database.py).
+  * Added `PooledConnectionWrapper` to intercept `.close()`, returning connections safely back to the pool via `putconn` with uncommitted transaction rollbacks rather than severing TCP/SSL sockets.
+  * Introduced `@contextmanager def get_db_connection()` and `@contextmanager def get_db_cursor(commit=False)` with automatic checkout, release, and exception rollback.
+  * Preserved local SQLite adapter fallback with full context manager compliance (`__enter__`, `__exit__`).
+  * Added unit test suite in [`tests/test_database.py`](file:///home/th3mw/DEV/BusBoard/tests/test_database.py).
+
+
 ### 📢 Milestone: WhatsApp Broadcast Announcement Dashboard & API
 * **Dedicated Admin Broadcast Dashboard (`/broadcast`)**:
   * Created [`templates/broadcast.html`](file:///c:/Users/Fulfilled/dev/BusBoard/templates/broadcast.html) featuring:
