@@ -12,6 +12,14 @@ The repository has reached **Version 1.0.0**. For future suggestions, feature en
 
 ## 🚀 Recent Milestones & Updates
 
+### 🩺 Phase 1.2: System Healthcheck & Telemetry Endpoint (`/healthz`)
+* **Uptime & Healthcheck Telemetry (`/healthz`)**:
+  * Added unauthenticated JSON status endpoint `GET /healthz` in [`src/busboard/__init__.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/__init__.py).
+  * Executes a live database probe (`SELECT 1`) via pooled connection and measures round-trip latency in milliseconds.
+  * Inspects configuration readiness for Meta WhatsApp Cloud API (`phone_number_id`, `access_token`, `verify_token`) and OpenRouteService (`ORS_API_KEY`).
+  * Returns structured JSON with overall status (`healthy`, `degraded`, or `unhealthy`), ISO-8601 UTC timestamp, DB latency/pool stats, and HTTP 200/503 response codes.
+  * Added automated integration test in [`tests/test_app.py`](file:///home/th3mw/DEV/BusBoard/tests/test_app.py).
+
 ### ⚡ Phase 1.1: Database Connection Pooling (`ThreadedConnectionPool`)
 * **Persistent Connection Pooling**:
   * Implemented `psycopg2.pool.ThreadedConnectionPool` (minconn=2, maxconn=10) with thread-safe singleton lifecycle in [`src/busboard/database.py`](file:///home/th3mw/DEV/BusBoard/src/busboard/database.py).

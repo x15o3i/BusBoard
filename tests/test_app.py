@@ -45,6 +45,19 @@ class TestAppEndpoints(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Data Deletion Instructions", response.data)
 
+    def test_healthz_endpoint(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertIn("status", data)
+        self.assertIn(data["status"], ["healthy", "degraded"])
+        self.assertIn("timestamp", data)
+        self.assertIn("database", data)
+        self.assertTrue(data["database"]["connected"])
+        self.assertIsInstance(data["database"]["latency_ms"], (int, float))
+        self.assertIn("meta_api", data)
+        self.assertIn("openrouteservice", data)
+
     def test_webhook_get_verification_success(self):
         response = self.client.get(
             f"/webhook?hub.mode=subscribe&hub.verify_token={config.VERIFY_TOKEN}&hub.challenge=test_12345"

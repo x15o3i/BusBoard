@@ -4,6 +4,8 @@ import os
 import io
 import csv
 import json
+import time
+from datetime import datetime, timezone
 from functools import wraps
 from flask import (
     Flask, request, jsonify, render_template, send_from_directory,
@@ -19,7 +21,8 @@ try:
         get_all_reports, get_stats,
         log_message_request, get_message_logs, get_message_logs_stats,
         delete_message_log, get_all_message_logs_csv,
-        get_broadcast_recipients, get_broadcast_stats
+        get_broadcast_recipients, get_broadcast_stats,
+        get_db_cursor, get_pool
     )
 except ImportError:
     import config
@@ -30,7 +33,8 @@ except ImportError:
         get_all_reports, get_stats,
         log_message_request, get_message_logs, get_message_logs_stats,
         delete_message_log, get_all_message_logs_csv,
-        get_broadcast_recipients, get_broadcast_stats
+        get_broadcast_recipients, get_broadcast_stats,
+        get_db_cursor, get_pool
     )
 
 
@@ -159,6 +163,56 @@ def create_app():
     @app.route("/delete-data")
     def delete_data():
         return render_template("delete_data.html")
+
+    @app.route("/healthz")
+    def healthz():
+        start_time = time.perf_counter()
+        db_connected = False
+        db_error = None
+        pool_info = None
+
+        try:
+            with get_db_cursor() as cur:
+                cur.execute("SELECT 1")
+                cur.fetchone()
+            db_connected = True
+            p = get_pool()
+            pool_info = {
+                "active": p is not None,
+                "minconn": 2 if p else None,
+                "maxconn": 10 if p else None,
+            }
+        except Exception as e:
+            db_error = str(e)
+
+        latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        meta_configured = bool(config.PHONE_NUMBER_ID and config.ACCESS_TOKEN and config.VERIFY_TOKEN)
+        ors_configured = bool(config.ORS_API_KEY and config.ORS_API_KEY.strip())
+
+        overall_healthy = db_connected and meta_configured and ors_configured
+        status = "healthy" if overall_healthy else ("degraded" if db_connected else "unhealthy")
+
+        payload = {
+            "status": status,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "database": {
+                "connected": db_connected,
+                "latency_ms": latency_ms,
+                "pool": pool_info,
+            },
+            "meta_api": {
+                "configured": meta_configured,
+                "phone_number_id": config.PHONE_NUMBER_ID if config.PHONE_NUMBER_ID else None,
+            },
+            "openrouteservice": {
+                "configured": ors_configured,
+            },
+        }
+        if db_error:
+            payload["database"]["error"] = db_error
+
+        http_code = 200 if db_connected else 503
+        return jsonify(payload), http_code
 
     @app.route("/debug-env")
     @requires_auth
