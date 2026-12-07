@@ -201,16 +201,6 @@ BusBoard provides password-protected administrative interfaces:
 
 ---
 
-## Presentation & Pitch Deck Generation
-
-Generate the investor pitch presentation using Node.js:
-```bash
-bun run deck     # Generates PPTX pitch deck
-bun run slides   # Generates alternative slide variations
-```
-
----
-
 ## License
 
 Copyright 2026 BusBoard. Built in Lagos, Built for Lagos.
